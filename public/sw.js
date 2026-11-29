@@ -34,7 +34,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
 
   const relativePath = url.pathname.slice(scope.pathname.length);
-  if (/^data\/(aurorawatch\.json|iss-tle\.txt|obs\/.*\.json|verification\/.*\.json|forecast\/(?:latest|comparison|ensembles|accuracy|health|policy|metoffice|metoffice-status|diagnostics)\.json)$/.test(relativePath)) {
+  if (/^data\/(aurorawatch\.json|iss-tle\.txt|obs\/.*\.json|verification\/.*\.json|forecast\/(?:latest|comparison|ensembles|accuracy|health|widget|policy|metoffice|metoffice-status|diagnostics)\.json)$/.test(relativePath)) {
     event.respondWith((async () => {
       const cache = await caches.open(DATA_CACHE);
       try {

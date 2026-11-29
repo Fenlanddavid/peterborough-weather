@@ -1,0 +1,56 @@
+name: Build Android weather widget
+on:
+  push:
+    branches: [main]
+    paths: ['companion/android/**', '.github/workflows/android-widget.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-weather-widget
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Prepare Android SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Restore widget signing identity
+        env:
+          WEATHER_WIDGET_KEYSTORE_BASE64: ${{ secrets.WEATHER_WIDGET_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$WEATHER_WIDGET_KEYSTORE_BASE64"
+          printf '%s' "$WEATHER_WIDGET_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/weather-widget.jks"
+          chmod 600 "$RUNNER_TEMP/weather-widget.jks"
+      - name: Build and lint signed Android widget
+        working-directory: companion/android
+        env:
+          WEATHER_WIDGET_KEYSTORE: ${{ runner.temp }}/weather-widget.jks
+          WEATHER_WIDGET_PASSWORD: ${{ secrets.WEATHER_WIDGET_PASSWORD }}
+        run: ./gradlew assembleRelease lintRelease --no-daemon
+      - name: Verify and package installer
+        run: |
+          mkdir -p widget-release
+          cp companion/android/app/build/outputs/apk/release/app-release.apk widget-release/peterborough-weather.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose widget-release/peterborough-weather.apk
+          cd widget-release
+          sha256sum peterborough-weather.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: peterborough-weather-android-widget
+          path: widget-release/
+      - name: Publish widget download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view widgets-v1.0.0 > /dev/null 2>&1; then
+            gh release create widgets-v1.0.0 --target "$GITHUB_SHA" --title 'Peterborough Weather home-screen widget 1.0' --notes 'Signed Android companion for the Peterborough Weather home-screen widget. Supports Android 8 and later. Install the APK, open Peterborough Weather, and choose Add to home screen. The app has no location permission, account or analytics. Forecast refresh timing is controlled by Android. SHA256SUMS.txt verifies the download.'
+          fi
+          gh release upload widgets-v1.0.0 widget-release/peterborough-weather.apk widget-release/SHA256SUMS.txt --clobber

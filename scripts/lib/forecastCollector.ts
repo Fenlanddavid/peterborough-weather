@@ -8,6 +8,7 @@ import { BASE_VARIABLES, getRunTasks, makeRunKey } from '../../src/api/runSchedu
 import { HttpError } from '../../src/data/scheduler.ts';
 import { buildAccuracy, learningProgress } from '../../src/verification/accuracy.ts';
 import type { AccuracyProduct } from '../../src/verification/accuracy.ts';
+import { buildWidgetProduct } from '../../src/forecast/widget.ts';
 import type { ModelUpdates } from '../../src/api/modelUpdates.ts';
 import { operationalUrl, parseOperational } from '../../src/api/operational.ts';
 import type { OperationalForecast } from '../../src/api/operational.ts';
@@ -197,7 +198,8 @@ export async function collectForecastUpgrade(root: URL, apiKey: string | undefin
   try { await collectMetOffice(store, apiKey, now); } catch (error) { failures.push(`Optional Met Office cache/budget: ${String(error)}`); }
   let previous: { sites: SavedSite[]; generatedAt: number } = { sites: [], generatedAt: 0 };
   try { previous = await store.read('forecast/collector-cache.json', previous); if (!Array.isArray(previous.sites) || !finite(previous.generatedAt)) throw new Error('Invalid collector cache'); } catch (error) { previous = { sites: [], generatedAt: 0 }; failures.push(`Collector cache rejected: ${String(error)}`); }
-  if (now - previous.generatedAt < 45 * 60_000) return;
+  const publishedWidget = await optionalRead<unknown>('forecast/widget.json', null);
+  if (now - previous.generatedAt < 45 * 60_000 && publishedWidget) return;
   let state: LearningState;
   try { state = validateLearningState(await store.read<LearningState>('forecast/learning-state.json', newLearningState()), now); } catch (error) { state = newLearningState(); failures.push(`Corrupt learning state rejected: ${String(error)}`); }
   if (state.active) { try { validatePolicy(state.active, now); } catch { delete state.active; } }
@@ -286,6 +288,7 @@ export async function collectForecastUpgrade(root: URL, apiKey: string | undefin
   await store.save('forecast/latest.json', { schema: 1, generatedAt: now, location: 'peterborough', runs: peterborough.runs.filter(r => latestCycles.get(r.modelId)?.includes(r.runTime)), updates, operational: peterborough.operational });
   await store.save('forecast/comparison.json', { schema: 1, generatedAt: now, location: 'peterborough', runs: peterborough.runs, updates });
   await store.save('forecast/ensembles.json', { schema: 1, generatedAt: now, location: 'peterborough', snapshots: peterborough.ensembles });
+  await store.save('forecast/widget.json', buildWidgetProduct(peterborough.runs, { ...context, operational: peterborough.operational }, buildEnsembleIndex(peterborough.ensembles).atTime(now), now));
   await store.save('forecast/health.json', { schema: 1, generatedAt: now, previousGeneratedAt: previous.generatedAt || null, collectionGapHours: previous.generatedAt ? (now - previous.generatedAt) / HOUR : null, overdueThresholdHours: 2, observationThrough: observations.observations.length ? Math.max(...observations.observations.map(o => o.time)) : null, rainfallThrough: rainfall.observations.length ? Math.max(...rainfall.observations.map(o => o.end)) : null, learning: learningProgress(state, now), sourceFailures: failures, accuracyEvaluatedAt: accuracyDue ? now : previousAccuracy?.evaluatedAt ?? null });
   await store.save('forecast/collector-cache.json', { generatedAt: now, sites: collected });
   await store.save('forecast/diagnostics.json', { generatedAt: now, defaultVersion: DEFAULT_VERSION, activeVersion: state.active?.version ?? DEFAULT_VERSION, derivedPolicyConflicts, evaluationAt: due ? now : previousDiagnostics?.evaluationAt ?? null, evaluationCaseCount: due ? historyMap.size : previousDiagnostics?.evaluationCaseCount ?? 0, matchedObservationCount: matchedObservations.length, disagreements: cases.filter(c => c.disagreement?.flagged).map(c => ({ location: c.location, variable: c.variable, start: c.start, end: c.end, original: c.unadjustedValue, metOffice: c.metOfficeValue, ...c.disagreement })), candidates: state.candidates.map(c => ({ id: c.id, state: c.state, trainingCases: c.trainingCases, trainingDates: c.trainingDates, blocks: c.blocks })), changes: state.changes, failures, limitations: ['No validated numerical radar nowcast is connected; immediate outlook uses fresh model data.', 'Active station/gauge weight factors and Met Office shares can transfer to Peterborough. Temperature corrections and occurrence calibration remain observation-location specific; transfer is a heuristic.', 'METAR gust periods are incompatible with preceding-hour maximum gusts; gust learning is disabled without matching observations.', ...(rainfall.gauge?.conventionSource === 'assumed' ? ['EA 15-minute rainfall is assumed period-end (timing error at most 1/12 of a 3-hour window); explicit quality failures remain excluded.'] : []), 'No measured improvement is claimed before observation-based promotion gates pass.'] });

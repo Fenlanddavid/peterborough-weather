@@ -1,4 +1,4 @@
-import type { CachedRun } from '../types';
+import type { CachedRun } from '../types.ts';
 import type { VariableId } from '../config/models.ts';
 import { getLocalDate, getLocalDayHours, toLocalTime } from '../hooks/useLocalTime.ts';
 import { buildForecastSignals, familyMean } from '../forecast/signals.ts';
@@ -9,7 +9,7 @@ import type { EventEstimate, Provenance, Family } from '../data/contracts.ts';
 import { HOUR, msToMph, utc, eventPercent } from '../data/contracts.ts';
 import { snowOutlook } from './forecastMessages.ts';
 import { forecastDaylight, getDailyCondition } from './hourlyWeather.ts';
-import type { IconName } from '../components/WeatherIcon';
+import type { IconName } from '../components/iconNames.ts';
 
 export interface SummaryDay {
   date: string;

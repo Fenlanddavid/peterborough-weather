@@ -1,0 +1,4 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="0dp">
+    <ImageView android:id="@+id/artwork" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="@string/widget_description" />
+    <ImageButton android:id="@+id/refresh" android:layout_width="44dp" android:layout_height="44dp" android:layout_gravity="top|end" android:padding="14dp" android:background="@android:color/transparent" android:src="@drawable/widget_refresh" android:contentDescription="@string/refresh_widget" />
+</FrameLayout>

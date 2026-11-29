@@ -1,6 +1,6 @@
 import { SNOW_HOURLY_THRESHOLD_CM } from '../config/forecast.ts';
-import type { CachedRun } from '../types';
-import type { IconName } from '../components/WeatherIcon';
+import type { CachedRun } from '../types.ts';
+import type { IconName } from '../components/iconNames.ts';
 import { buildForecastSignals, familyWeights } from '../forecast/signals.ts';
 import type { ModelValue, ForecastSignals } from '../forecast/signals.ts';
 import { utc } from '../data/contracts.ts';

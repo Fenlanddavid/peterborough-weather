@@ -1,0 +1,1 @@
+export type IconName = 'clear-sky' | 'precipitation' | 'sun' | 'moon' | 'cloud' | 'partly-cloudy' | 'cloud-moon' | 'cloud-stars' | 'stars' | 'fog' | 'storm' | 'rain' | 'showers' | 'wind' | 'snow' | 'drop' | 'arrow' | 'refresh' | 'pin' | 'calendar' | 'star' | 'eye' | 'telescope' | 'aurora' | 'meteor' | 'compass';
