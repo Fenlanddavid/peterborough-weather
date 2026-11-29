@@ -60,7 +60,7 @@ try {
     await page.locator('.widget-preview-temperature').first().waitFor();
     await page.waitForTimeout(400);
     assert.notEqual(await page.locator('.widget-preview-temperature').first().innerText(), '—');
-    assert.match(await page.getByRole('link', { name: 'Download Android widget', exact: true }).getAttribute('href') ?? '', /releases\/download\/widgets-v1\.0\.0\/peterborough-weather\.apk/);
+    assert.match(await page.getByRole('link', { name: 'Download Android widget', exact: true }).getAttribute('href') ?? '', /releases\/download\/widgets-v1\.0\.1\/peterborough-weather\.apk/);
     await page.getByRole('button', { name: 'Copy widget script', exact: true }).click();
     await page.waitForFunction(() => document.body.innerText.includes('Script copied') || !!document.querySelector('.widget-script-fallback textarea'));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

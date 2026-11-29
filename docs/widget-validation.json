@@ -1,14 +1,38 @@
 {
-  "checkedAt": "2026-11-29T20:21:11.672155+00:00",
+  "checkedAt": "2026-11-29T20:43:47.379741+00:00",
   "android": {
     "buildAndLint": "passed",
     "signatureVerification": "passed",
-    "workflowRun": "https://github.com/Fenlanddavid/peterborough-weather/actions/runs/46305642129",
-    "download": "https://github.com/Fenlanddavid/peterborough-weather/releases/download/widgets-v1.0.0/peterborough-weather.apk",
-    "bytes": 1669648,
-    "sha256": "ff17d9abd73a8c7c5cae039dada5b6ed5e36b67c43e0e503f371b0eedaef24a8",
+    "workflowRun": "https://github.com/Fenlanddavid/peterborough-weather/actions/runs/46307572532",
+    "download": "https://github.com/Fenlanddavid/peterborough-weather/releases/download/widgets-v1.0.1/peterborough-weather.apk",
+    "bytes": 1670016,
+    "sha256": "f380556a3ed7583097b9aae697844c2e0a3b19ce2282b70cff2dc543ab1750ed",
     "publishedChecksumMatched": true,
-    "physicalDeviceTested": false
+    "physicalDeviceTested": false,
+    "version": "1.0.1",
+    "versionCode": 2,
+    "upgradeSignerMatchesVersion100": true,
+    "signerCertificateSha256": "13457420407f2212f5eaf0b25c5f7e04dd9bd7a4b51cb94750a9c8f7b9f8b5c9",
+    "renderingTests": {
+      "passed": 6,
+      "failed": 0,
+      "ignored": 0,
+      "framework": "Robolectric with native Android graphics (API 30 and 31)",
+      "checks": [
+        "Pixel portrait and landscape exact launcher sizes",
+        "compact, wide and fractional resizing",
+        "aspect preservation with an unexpected launcher frame",
+        "portrait and landscape fallback on Android 11",
+        "missing and invalid launcher size lists",
+        "uniform image transforms and circular-sun pixel bounds",
+        "forecast accessibility description and refresh click action"
+      ],
+      "screenshotsInspected": [
+        "pixel-portrait.png",
+        "resize-150.0.png"
+      ],
+      "artifact": "android-widget-rendering-checks"
+    }
   },
   "iPhone": {
     "host": "Scriptable",
