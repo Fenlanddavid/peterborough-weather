@@ -1,0 +1,76 @@
+{
+  "device": "Pixel 10 Pro",
+  "android": "17",
+  "results": [
+    {
+      "day": 0,
+      "opensAt": "09:00",
+      "earlier": true,
+      "later": true,
+      "hours": 24
+    },
+    {
+      "day": 1,
+      "opensAt": "09:00",
+      "earlier": true,
+      "later": true,
+      "hours": 24
+    },
+    {
+      "day": 2,
+      "opensAt": "09:00",
+      "earlier": true,
+      "later": true,
+      "hours": 24
+    },
+    {
+      "day": 3,
+      "opensAt": "09:00",
+      "earlier": true,
+      "later": true,
+      "hours": 24
+    },
+    {
+      "day": 4,
+      "opensAt": "09:00",
+      "earlier": true,
+      "later": true,
+      "hours": 24
+    },
+    {
+      "day": 5,
+      "opensAt": "09:00",
+      "earlier": true,
+      "later": true,
+      "hours": 24
+    },
+    {
+      "day": 6,
+      "opensAt": "09:00",
+      "earlier": true,
+      "later": true,
+      "hours": 24
+    }
+  ],
+  "pageErrors": [],
+  "touchSwipes": {
+    "earlier": true,
+    "later": true,
+    "positions": {
+      "start": 936,
+      "earlier": 844.1904907226562,
+      "later": 936
+    }
+  },
+  "viewport": {
+    "width": 411,
+    "height": 760,
+    "dpr": 2.625
+  },
+  "checkedAt": "2026-11-29T21:24:04.347Z",
+  "url": "https://fenlanddavid.github.io/peterborough-weather/",
+  "testedCommit": "1b7eb301e605e4cf2df940ec2ee0807a9be43c95",
+  "testedMainAsset": "assets/index-C893GC-d.js",
+  "deploymentRun": "https://github.com/Fenlanddavid/peterborough-weather/actions/runs/46311784516",
+  "screenshotInspected": "weather-pixel-09am.png"
+}

@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-11-29T21:15:57.232366+00:00",
+  "checkedAt": "2026-11-29T21:24:04.347Z",
   "android": {
     "buildAndLint": "passed",
     "signatureVerification": "passed",
@@ -76,7 +76,16 @@
     "midnightAnd01Visible": true,
     "accuracyAndWidgetSetup": true,
     "freshSharedModelRequests": 0,
-    "liveModelRequests": 0
+    "liveModelRequests": 0,
+    "physicalDevice": {
+      "model": "Pixel 10 Pro",
+      "androidVersion": "17",
+      "sevenDaysOpenAt09": true,
+      "earlierAndLaterButtons": true,
+      "earlierAndLaterTouchSwipes": true,
+      "pageErrors": [],
+      "report": "docs/pixel-validation.json"
+    }
   },
   "forecastFeed": {
     "url": "https://fenlanddavid.github.io/peterborough-weather/data/forecast/widget.json",
