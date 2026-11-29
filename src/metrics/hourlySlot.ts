@@ -49,7 +49,7 @@ export function buildHourlySlot(signals: ForecastSignals, time: string, ensemble
   const display = {
     time: localTime(start), interval: `${localDateTime(start)} to ${localDateTime(end)}`,
     temperature: temperature === null ? '—' : `${Math.round(temperature)}°C`,
-    precipitation: coarseRain ? `See ${windowHours}h window` : formatPrecipitation(precipitation), wind: formatHourlySpeed(wind), gust: formatHourlySpeed(gust),
+    precipitation: coarseRain ? '—' : formatPrecipitation(precipitation), wind: formatHourlySpeed(wind), gust: formatHourlySpeed(gust),
   };
   const fieldLabel = (variable: VariableId, label: string, value: string) => `${label} ${value === '—' ? 'unavailable' : value}${cachedFields.includes(variable) ? ', cached forecast' : ''}`;
   return {
@@ -57,7 +57,7 @@ export function buildHourlySlot(signals: ForecastSignals, time: string, ensemble
     accessible: {
       interval: `Forecast slot ${display.interval}`,
       temperature: fieldLabel('temperature_2m', 'Temperature at the shown time', display.temperature),
-      precipitation: fieldLabel('precipitation', coarseRain ? `Hourly rain timing unsupported; see ${windowHours}-hour window` : 'Precipitation total for the following hour', display.precipitation),
+      precipitation: fieldLabel('precipitation', 'Precipitation total for the following hour', display.precipitation),
       wind: fieldLabel('wind_speed_10m', 'Sustained wind at the shown time', display.wind),
       gust: fieldLabel('wind_gusts_10m', 'Gust, blend of model maxima for the following hour', display.gust),
     },

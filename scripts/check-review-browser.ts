@@ -55,9 +55,8 @@ try {
     await page.waitForFunction(() => document.querySelector('.hourly-scroll')!.scrollLeft > 0);
     await page.getByRole('button', { name: 'Midnight', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('.hourly-scroll')!.scrollLeft < 1);
-    const rainButtons = page.locator('.rain-window-button');
-    assert.ok(await rainButtons.count(), 'coarse rain exposes actual window controls');
-    await rainButtons.first().click();
+    assert.doesNotMatch(await page.locator('.hourly-grid').innerText(), /See [36]h window|Showers possible risk/i);
+    await page.locator('.rain-windows summary').click();
     assert.equal(await page.locator('.rain-windows').getAttribute('open'), '');
     assert.ok(await page.locator('.rain-windows li').count());
     await page.locator('.forecast-uncertainty summary').click();
@@ -66,6 +65,7 @@ try {
     assert.ok(pageWidth <= width, `Forecast page overflow: ${pageWidth}/${width}`);
     await page.screenshot({ path: `/tmp/weather-review-forecast-${width}.png`, fullPage: true });
     assert.deepEqual(providerRequests, [], 'fresh shared forecasts and ensembles require no direct model requests');
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'Accuracy', exact: true }).click();
     await page.getByRole('heading', { name: 'Forecast accuracy', exact: true }).waitFor();
     await page.getByTestId('temperature-error').waitFor();
@@ -80,10 +80,12 @@ try {
     const accuracyWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(accuracyWidth <= width, `Accuracy page overflow: ${accuracyWidth}/${width}`);
     await page.screenshot({ path: `/tmp/weather-review-accuracy-${width}.png`, fullPage: true });
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'Trends', exact: true }).click();
     await page.locator('.view-trends').waitFor();
     await page.waitForTimeout(700);
     assert.deepEqual(providerRequests, [], 'fresh shared comparisons require no direct model backfill');
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'Widgets', exact: true }).click();
     await page.locator('.widget-preview-temperature').first().waitFor();
     await page.waitForTimeout(400);

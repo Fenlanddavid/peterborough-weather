@@ -115,7 +115,7 @@ test('six-hour native rainfall does not imply hourly or three-hour timing', () =
   const coarse = { ...run('ecmwf_aifs025_single', 'precipitation', 1), nativeHours: 6 };
   const signals = buildForecastSignals([coarse], now);
   const slot = buildHourlySlot(signals, new Date(now).toISOString());
-  assert.equal(slot.display.precipitation, 'See 6h window');
+  assert.equal(slot.display.precipitation, '—');
   assert.equal(slot.rainWindow.end - slot.rainWindow.start, 6 * HOUR);
   assert.equal(signals.agreement(PRECIP_3H, now, now + 3 * HOUR).value, null);
   const aggregate = signals.aggregate('precipitation', [now + HOUR, now + 2 * HOUR, now + 3 * HOUR], 'sum')[0];

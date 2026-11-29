@@ -256,7 +256,6 @@ body:has(.app--home) {
 }
 
 /* Regime badge on home view */
-.app--home .rain-window-button { border: 0; background: none; color: #b8d9f0; cursor: pointer; text-decoration: underline; font: inherit; min-height: 44px; padding: 8px 0; }
 .app--home .hourly-navigation { display: flex; gap: 8px; flex-wrap: wrap; margin: -6px 0 18px; }
 .app--home .widgets-footer-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; color: #bbdccc; }
 .app--home .hourly-navigation button { font: inherit; font-size: 12px; min-height: 44px; padding: 7px 10px; border: 1px solid var(--home-line); border-radius: 7px; background: #ffffff05; color: #c3d9ea; cursor: pointer; }
@@ -387,3 +386,39 @@ body:has(.app--home) {
   .app--home .outlook-stats > div { gap: 4px; }
   .app--home .sky-illustration { right: -35px; top: 20px; }
 }
+
+@media (max-width: 700px) {
+  .app--home .nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 44px;
+    gap: 2px;
+    margin: 0;
+    padding: 4px;
+    border: 1px solid #ffffff18;
+    border-radius: 14px;
+    background: #131f2e;
+  }
+  .app--home .nav-tab { min-height: 44px; border-radius: 9px; }
+  .app--home .nav-tab.active { color: #daefdf; background: #293f3d; }
+  .app--home .nav-tab.active::after { display: none; }
+  .app--home .nav-tab:focus-visible { outline-offset: -3px; }
+  .app--home .home-header-meta { flex-direction: column-reverse; align-items: flex-end; }
+  .app--home .home-data-age { display: block; font-size: 11px; }
+}
+
+.app--home .nav-more { margin-left: auto; color: var(--home-muted); }
+.app--home .nav-tools:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 6px 0;
+  max-width: 440px;
+  margin-left: auto;
+  border: 1px solid var(--home-line);
+  border-radius: 10px;
+  background: #152332;
+}
+@media (max-width: 700px) {
+  .app--home .nav-more { width: 100%; }
+}
+
+.app--home .outlook-advice { margin: -4px 0 16px; color: #deebdf; font-size: 14px; line-height: 1.5; }

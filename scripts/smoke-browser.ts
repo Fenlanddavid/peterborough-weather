@@ -86,6 +86,7 @@ try {
   await page.getByRole('heading', { name: 'Your weather, at a glance.' }).waitFor();
   await page.getByRole('button', { name: 'Night Sky', exact: true }).click();
   await page.getByRole('heading', { name: 'The night sky ahead.' }).waitFor();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Trends', exact: true }).click();
   await page.getByRole('heading', { name: 'Observation verification · optional' }).waitFor();
   assert.deepEqual(errors, []);

@@ -124,6 +124,7 @@ export function useWeatherData(includeHistory = false) {
         error,
         context: { ...context }, sourceNotes: notes,
       }));
+      return reachedServer;
     } catch (err) {
       setState((s) => ({
         ...s,

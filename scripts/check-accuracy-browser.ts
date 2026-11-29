@@ -17,6 +17,7 @@ try {
     page.on('pageerror', e => errors.push(e.message));
     await page.clock.install({ time: new Date(snapshot.generatedAt + 60000) });
     await page.goto(base, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'Accuracy', exact: true }).click();
     await page.getByTestId('temperature-error').waitFor();
     await page.getByTestId('rain-error').waitFor();
@@ -68,6 +69,7 @@ try {
     const page = await context.newPage();
     await page.clock.install({ time: new Date(snapshot.generatedAt + 60000) });
     await page.goto(base, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'Accuracy', exact: true }).click();
     if (scenario === 'empty') { await page.getByText('Still collecting', { exact: true }).first().waitFor(); assert.equal(await page.locator('.accuracy-empty').count(), 2); assert.equal(await page.getByTestId('temperature-error').count(), 0); }
     if (scenario === 'zero') { await page.getByTestId('temperature-error').waitFor(); assert.equal(await page.getByTestId('temperature-error').innerText(), '0.0°C'); }

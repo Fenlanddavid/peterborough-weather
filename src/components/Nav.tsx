@@ -1,57 +1,42 @@
-import { useEffect, useRef } from 'react';
+import { useRef, useState } from 'react';
+import { mainTabs, toolTabs } from '../config/navigation';
 
 interface NavProps {
   active: string;
   onNavigate: (view: string) => void;
 }
 
-const primaryTab = { id: 'forecast', label: 'Forecast' };
-
-const technicalTabs = [
-  { id: 'summary', label: 'Summary' },
-  { id: 'nightsky', label: 'Night Sky' },
-  { id: 'trends', label: 'Trends' },
-  { id: 'accuracy', label: 'Accuracy' },
-  { id: 'widgets', label: 'Widgets' },
-  { id: 'seasonal', label: 'Seasonal' },
-  { id: 'teleconnections', label: 'Drivers' },
-];
-
 export function Nav({ active, onNavigate }: NavProps) {
-  const nav = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const selected = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (selected && nav.current) {
-      const bounds = nav.current.getBoundingClientRect();
-      const tab = selected.getBoundingClientRect();
-      if (tab.left < bounds.left || tab.right > bounds.right) {
-        nav.current.scrollLeft += tab.left < bounds.left ? tab.left - bounds.left : tab.right - bounds.right;
-      }
-    }
-  }, [active]);
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const renderTab = (tab: typeof mainTabs[number]) => (
+    <button key={tab.id} className={`nav-tab ${active === tab.id ? 'active' : ''}`}
+      aria-current={active === tab.id ? 'page' : undefined}
+      onClick={() => {
+        if (open && toolTabs.includes(tab)) toggle.current?.focus();
+        setOpen(false);
+        onNavigate(tab.id);
+      }}>
+      {tab.label}
+    </button>
+  );
   return (
-    <nav className="nav" aria-label="Main navigation" ref={nav}>
-      <button
-        className={`nav-tab nav-tab-primary ${active === primaryTab.id ? 'active' : ''}`}
-        aria-current={active === primaryTab.id ? 'page' : undefined}
-        onClick={() => onNavigate(primaryTab.id)}
-      >
-        {primaryTab.label}
-      </button>
-
-      <span className="nav-separator" />
-
-      {technicalTabs.map((tab) => (
-        <button
-          key={tab.id}
-          className={`nav-tab nav-tab-secondary ${active === tab.id ? 'active' : ''}`}
-          aria-current={active === tab.id ? 'page' : undefined}
-          onClick={() => onNavigate(tab.id)}
-        >
-          {tab.label}
+    <nav className="section-nav" aria-label="Main navigation" onKeyDown={event => {
+      if (open && event.key === 'Escape') {
+        setOpen(false);
+        toggle.current?.focus();
+      }
+    }}>
+      <div className="nav">
+        {mainTabs.map(renderTab)}
+        <button ref={toggle} className={`nav-tab nav-more ${toolTabs.some(tab => tab.id === active) ? 'active' : ''}`}
+          aria-expanded={open} aria-controls="weather-tools" onClick={() => setOpen(!open)}>
+          More
         </button>
-      ))}
-
+      </div>
+      <div className="nav-tools" id="weather-tools" hidden={!open}>
+        {toolTabs.map(renderTab)}
+      </div>
     </nav>
   );
 }

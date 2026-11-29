@@ -1,5 +1,6 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Nav } from './components/Nav';
+import { viewFromHash } from './config/navigation';
 import { LoadingBar } from './components/LoadingBar';
 import { InstallApp } from './components/InstallApp';
 import { Forecast } from './views/Forecast';
@@ -7,8 +8,7 @@ import { Summary } from './views/Summary';
 import { Seasonal } from './views/Seasonal';
 import { Teleconnections } from './views/Teleconnections';
 import { useWeatherData } from './hooks/useWeatherData';
-import { timeAgo, useLocalNow } from './hooks/useLocalTime';
-import { LOCATION } from './config/models';
+import { getLocalDate, timeAgo, useLocalNow } from './hooks/useLocalTime';
 import { WeatherIcon } from './components/WeatherIcon';
 import { useEnsembles } from './hooks/useEnsembles';
 import './App.css';
@@ -24,37 +24,49 @@ const NightSky = lazy(() => import('./views/NightSky').then((module) => ({ defau
 const SourceProbe = import.meta.env.DEV ? lazy(() => import('./views/SourceProbe').then(m => ({ default: m.SourceProbe }))) : null;
 
 function App() {
-  const [view, setView] = useState(() => location.hash === '#widgets' ? 'widgets' : 'forecast');
+  const [view, setView] = useState(viewFromHash);
+  useEffect(() => {
+    const syncView = () => setView(viewFromHash());
+    window.addEventListener('hashchange', syncView);
+    return () => window.removeEventListener('hashchange', syncView);
+  }, []);
   const navigate = (next: string) => {
-    setView(next);
-    if (location.hash === '#widgets' || next === 'widgets') history.replaceState(null, '', `${location.pathname}${location.search}${next === 'widgets' ? '#widgets' : ''}`);
+    if (next !== view) window.location.hash = next;
+    window.scrollTo(0, 0);
   };
   const now = useLocalNow().getTime();
-  const isOverview = ['forecast', 'summary', 'nightsky', 'seasonal', 'widgets', 'accuracy'].includes(view);
   const { runs, loading, progress, lastUpdated, generatedAt, error, refresh, context, sourceNotes } = useWeatherData(view === 'trends');
   const ensembles = useEnsembles(['forecast', 'summary', 'nightsky'].includes(view));
 
+  const [checkMessage, setCheckMessage] = useState('');
+  useEffect(() => {
+    if (!checkMessage) return;
+    const timer = window.setTimeout(() => setCheckMessage(''), 4500);
+    return () => window.clearTimeout(timer);
+  }, [checkMessage]);
+  async function checkForecast() {
+    setCheckMessage('');
+    setCheckMessage(await refresh() ? 'Checked just now' : 'Couldn’t confirm an update');
+  }
+  const issued = generatedAt === null ? null : new Date(generatedAt);
+  const forecastStamp = issued?.toLocaleString('en-GB', {
+    timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit',
+    ...(getLocalDate(issued) !== getLocalDate(new Date(now)) ? { day: 'numeric', month: 'short' } : {}),
+  });
+
   return (
-    <div className={`app ${isOverview ? 'app--home' : ''} ${view === 'nightsky' ? 'app--nightsky' : view === 'seasonal' ? 'app--seasonal' : ''}`}>
-      {isOverview ? <header className="home-header">
+    <div className={`app app--home ${view === 'nightsky' ? 'app--nightsky' : view === 'seasonal' ? 'app--seasonal' : ''}`}>
+      <header className="home-header">
         <a className="home-brand" href="#" aria-label="Peterborough Weather home" onClick={(event) => { event.preventDefault(); navigate('forecast'); }}>
           <span className="brand-mark"><WeatherIcon name="sun" /></span>
           <span>Peterborough<span className="brand-subtitle">WEATHER & OUTLOOK</span></span>
         </a>
         <div className="home-header-meta">
           <span className="home-location"><WeatherIcon name="pin" />Peterborough, UK</span>
-          <span className="home-data-age">{lastUpdated ? `Checked ${timeAgo(lastUpdated)}` : loading ? 'Updating forecast' : 'Awaiting forecast'}</span>
-          <button className="home-refresh" onClick={refresh} disabled={loading} aria-label={loading ? 'Updating forecast' : 'Refresh forecast'}><WeatherIcon name="refresh" /><span>{loading ? 'Updating' : 'Refresh'}</span></button>
+          <span className="home-data-age" role="status">{checkMessage || (forecastStamp ? `Forecast from ${forecastStamp}` : loading ? 'Updating forecast' : 'Forecast time unavailable')}</span>
+          <button className="home-refresh" onClick={checkForecast} disabled={loading} aria-label={loading ? 'Updating forecast' : 'Refresh forecast'}><WeatherIcon name="refresh" /><span>{loading ? 'Updating' : 'Refresh'}</span></button>
         </div>
-      </header> : <header className="app-header">
-        <h1>{LOCATION.name} Weather{view === 'trends' ? ' Trends' : view === 'accuracy' ? ' Accuracy' : ''}</h1>
-        <div className="header-meta">
-          {lastUpdated && <span className="data-age">Checked: {timeAgo(lastUpdated)}</span>}
-          <button className="refresh-btn" onClick={refresh} disabled={loading}>
-            {loading ? 'Loading...' : 'Refresh'}
-          </button>
-        </div>
-      </header>}
+      </header>
 
       <LoadingBar progress={progress} />
 
@@ -78,7 +90,6 @@ function App() {
 
       <footer className="app-footer">
         {view === 'forecast' && <span className="footer-local"><WeatherIcon name="pin" />Made for a little corner of Cambridgeshire.</span>}
-        {view === 'forecast' && <a className="widgets-footer-link" href="#widgets" onClick={e => { e.preventDefault(); navigate('widgets'); }}>Home-screen widgets</a>}
         <span>
           Data from{' '}
           <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">
