@@ -4,6 +4,7 @@ import type { Provenance, Family, SourceResult } from '../data/contracts.ts';
 import { cachedResource, resource } from '../data/resource.ts';
 import { scheduledFetch } from '../data/scheduler.ts';
 import { readStore, writeStore } from '../api/db.ts';
+import { runIsStale } from '../api/modelUpdates.ts';
 
 export const ENSEMBLE_MODELS: { id: string; label: string; family: Family; expected: number; nativeHours: number }[] = [
   { id: 'ecmwf_ifs025', label: 'IFS', family: 'ECMWF', expected: 51, nativeHours: 3 },
@@ -22,6 +23,23 @@ export interface EnsembleSnapshot extends Provenance {
   providerUpdate?: { initialisedAt: number; availableAt: number; temporalResolutionSeconds: number };
 }
 export interface SnapshotPair { current: EnsembleSnapshot; previous: EnsembleSnapshot | null }
+export function validateEnsembleSnapshot(raw: unknown): EnsembleSnapshot {
+  const s = raw as EnsembleSnapshot;
+  const model = ENSEMBLE_MODELS.find(m => m.id === s?.modelId);
+  if (!model || s.family !== model.family || s.expected !== model.expected || typeof s.identity !== 'string' || !finite(s.fetchedAt) || s.issuedAt !== null && !finite(s.issuedAt) || !finite(s.validFrom) || !finite(s.validTo) || ![1, 3, 6].includes(s.nativeHours) || !Array.isArray(s.warnings) || !Array.isArray(s.times) || !s.times.length || s.times.length > 500 || s.times.some((t, i) => !finite(t) || i > 0 && t - s.times[i - 1] !== HOUR) || !s.members || !s.units || s.units.cloud_cover !== 'fraction') throw new RangeError('Invalid shared ensemble');
+  for (const [variable, members] of Object.entries(s.members)) {
+    if (s.units[variable] !== (variable === 'cloud_cover' ? 'fraction' : units[variable as EnsembleVariable])) throw new RangeError('Invalid shared ensemble units');
+    if (Object.keys(members ?? {}).some(id => !/^\d+$/.test(id) || Number(id) >= model.expected)) throw new RangeError('Invalid shared ensemble member IDs');
+    if (!(ENSEMBLE_VARIABLES as readonly string[]).includes(variable) || !members || Object.keys(members).length < 2 || Object.keys(members).length > model.expected || Object.values(members).some(values => !Array.isArray(values) || values.length !== s.times.length || values.some(v => v !== null && (!finite(v) || variable !== 'temperature_2m' && v < 0 || variable === 'cloud_cover' && v > 1)))) throw new RangeError('Invalid shared ensemble members');
+  }
+  if (!Object.keys(s.members).length || s.firstSeenAt !== undefined && !finite(s.firstSeenAt) || s.validFrom !== s.times[0] || s.validTo !== s.times.at(-1)! + HOUR) throw new RangeError('Invalid shared ensemble coverage');
+  return s;
+}
+export function ensembleIsRecent(s: EnsembleSnapshot, now = Date.now()): boolean {
+  const source = s.issuedAt ?? s.providerUpdate?.initialisedAt ?? s.firstSeenAt ?? s.fetchedAt;
+  if (source > now + 5 * 60_000 || s.fetchedAt > now + 5 * 60_000) return false;
+  return s.providerUpdate ? !runIsStale(s.modelId, source, now, { ...s.providerUpdate, cadence: 6 * HOUR, nativeHours: s.nativeHours, checkedAt: s.fetchedAt }) : now - source < 6 * HOUR;
+}
 const units: Record<EnsembleVariable, string> = { temperature_2m: '°C', precipitation: 'mm', snowfall: 'cm', wind_gusts_10m: 'm/s', cloud_cover: '%' };
 export function parseEnsemble(raw: unknown, modelId: string, fetchedAt = Date.now()): Omit<EnsembleSnapshot, 'identity'> {
   const model = ENSEMBLE_MODELS.find(m => m.id === modelId);
@@ -71,11 +89,28 @@ export function rotateSnapshot(saved: SnapshotPair | null, incoming: EnsembleSna
 }
 export async function fetchEnsemble(modelId: string, force = false, signal?: AbortSignal): Promise<SourceResult<SnapshotPair>> {
   const lastCheck = await cachedResource<SnapshotPair>(`ensemble:${modelId}`);
-  if (!force && lastCheck && Date.now() - lastCheck.checkedAt < 3 * HOUR) return lastCheck;
-  return resource(`ensemble:${modelId}`, 3 * HOUR, async () => {
+  const cadence = typeof window !== 'undefined' ? 15 * 60_000 : 3 * HOUR;
+  if (!force && lastCheck && Date.now() - lastCheck.checkedAt < cadence) return lastCheck;
+  return resource(`ensemble:${modelId}`, cadence, async () => {
     let saved: SnapshotPair | null = null;
     try { saved = await readStore('ensembleSnapshots', modelId); } catch (error) { console.warn('Snapshot read:', error); }
     if (!saved) saved = (await cachedResource<SnapshotPair>(`ensemble:${modelId}`))?.data ?? null;
+    if (typeof window !== 'undefined') {
+      const shared = await resource<EnsembleSnapshot[]>('shared:ensembles', 15 * 60_000, async () => {
+        const response = await fetch(`${import.meta.env.BASE_URL}data/forecast/ensembles.json`, { signal, cache: 'no-cache' });
+        if (!response.ok) throw new Error(`Shared ensembles HTTP ${response.status}`);
+        const product = await response.json();
+        if (product.schema !== 1 || product.location !== 'peterborough' || !Array.isArray(product.snapshots) || product.snapshots.length > ENSEMBLE_MODELS.length) throw new RangeError('Invalid shared ensemble product');
+        return product.snapshots.map(validateEnsembleSnapshot);
+      });
+      const incoming = shared.data?.find(s => s.modelId === modelId && ensembleIsRecent(s));
+      if (incoming) {
+        const pair = rotateSnapshot(saved, incoming);
+        await writeStore('ensembleSnapshots', modelId, pair).catch(() => undefined);
+        return pair;
+      }
+    }
+    if (!force && saved && Date.now() - saved.current.fetchedAt < 3 * HOUR && ensembleIsRecent(saved.current)) return saved;
     const metadataId = ({ ecmwf_ifs025: 'ecmwf_ifs025_ensemble', gfs025: 'ncep_gefs025', ukmo_global_ensemble_20km: 'ukmo_global_ensemble_20km' } as Record<string, string>)[modelId];
     let providerUpdate: EnsembleSnapshot['providerUpdate'];
     try {

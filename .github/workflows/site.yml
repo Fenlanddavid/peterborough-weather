@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '17 * * * *'
+    # Two trigger opportunities; the collector's 45-minute gate avoids duplicate
+    # heavy work. GitHub schedules are still best effort, never an hourly SLA.
+    - cron: '17,47 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -14,6 +16,7 @@ jobs:
   collect:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     concurrency:
       group: weather-data-archive
       cancel-in-progress: false
@@ -33,6 +36,7 @@ jobs:
       - name: Restore complete data snapshot
         run: bash scripts/data-branch.sh public/data
       - name: Collect METAR independently
+        id: metar
         continue-on-error: true
         run: node --experimental-strip-types scripts/collect.ts metar
       - name: Collect AuroraWatch independently
@@ -48,6 +52,7 @@ jobs:
         continue-on-error: true
         run: node --experimental-strip-types scripts/collect.ts verification
       - name: Collect app forecasts and evaluate automatic policies
+        id: app_forecast
         continue-on-error: true
         env:
           MET_OFFICE_API_KEY: ${{ secrets.MET_OFFICE_API_KEY }}
@@ -57,11 +62,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/publish-data-snapshot.sh
+      - name: Report collection health independently of retained fallbacks
+        if: always()
+        env:
+          COLLECTOR_OUTCOME: ${{ steps.app_forecast.outcome }}
+          METAR_OUTCOME: ${{ steps.metar.outcome }}
+        run: node --experimental-strip-types scripts/check-collection.ts
 
   publish:
     needs: collect
     if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.collect.outputs.changed == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -71,7 +83,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -91,4 +103,9 @@ jobs:
           path: dist
       - name: Publish site and data
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Retry failed Pages publication
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4

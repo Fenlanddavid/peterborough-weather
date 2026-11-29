@@ -18,7 +18,10 @@
     "smoke:browser": "node --experimental-strip-types scripts/smoke-browser.ts",
     "report:budget": "node --experimental-strip-types scripts/request-budget.ts",
     "report:bundle": "node --experimental-strip-types scripts/bundle-report.ts",
-    "smoke:upgrade": "node --experimental-strip-types scripts/smoke-upgrade.ts"
+    "smoke:upgrade": "node --experimental-strip-types scripts/smoke-upgrade.ts",
+    "smoke:review": "node --experimental-strip-types scripts/check-review-browser.ts",
+    "report:accuracy": "node --experimental-strip-types scripts/rebuild-accuracy.ts",
+    "check:collection": "node --experimental-strip-types scripts/check-collection.ts"
   },
   "dependencies": {
     "astronomy-engine": "2.1.19",

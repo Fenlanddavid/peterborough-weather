@@ -103,12 +103,21 @@ export async function scheduledFetch(url: string, options: Options = {}): Promis
       const timeout = AbortSignal.timeout(options.timeout ?? 20_000);
       const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
       const response = await fetch(url, { signal });
+      // Persist provider backoff even when this caller has disabled retries.
+      // All weather consumers/tabs must stop together after a 429.
+      if (isMeteo && response.status === 429) await lock('pb-weather:budget', async () => {
+        const retry = response.headers.get('Retry-After');
+        const supplied = retry ? /^\d+$/.test(retry) ? Number(retry) * 1000 : Date.parse(retry) - Date.now() : 0;
+        const usage = readUsage();
+        usage.blockedUntil = Math.max(usage.blockedUntil, Date.now() + Math.max(15 * 60_000, Number.isFinite(supplied) ? supplied : 0));
+        saveUsage(usage);
+      });
       if ((response.status === 429 || response.status >= 500) && attempt < (options.retries ?? 1)) {
         const header = response.headers.get('Retry-After');
         const suppliedWait = header ? /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now() : NaN;
         const wait = Math.max(response.status === 429 ? 2000 : 0, Number.isFinite(suppliedWait) ? Math.max(0, suppliedWait) : 2000 * 2 ** attempt);
         if (isMeteo && response.status === 429) await lock('pb-weather:budget', async () => {
-          const usage = readUsage(); usage.blockedUntil = Date.now() + Math.max(2000, wait); saveUsage(usage);
+          const usage = readUsage(); usage.blockedUntil = Math.max(usage.blockedUntil, Date.now() + wait); saveUsage(usage);
         });
         if (wait > 30_000) throw new HttpError(response.status, `HTTP ${response.status}; provider backoff ${wait / 1000}s`);
         await delay(wait + 20, options.signal);

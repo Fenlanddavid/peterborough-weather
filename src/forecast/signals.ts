@@ -9,7 +9,7 @@ import type { EventSpec, EnsembleIndex } from './events.ts';
 export interface ModelValue extends Provenance { family: Family; value: number; runTime: number; validTime: number; gapFilled: boolean; stale: boolean; nativeHours?: number; contributions?: Provenance[] }
 const unit = (variable: string) => /^wind_/.test(variable) ? 'm/s' : variable === 'cloud_cover' ? 'fraction' : variable === 'temperature_2m' ? '°C' : variable === 'snowfall' ? 'cm' : variable === 'precipitation' ? 'mm' : variable === 'pressure_msl' ? 'hPa' : 'code';
 export { familyWeights, familyMean } from './policy.ts';
-import { familyWeights, familyMean, blendValue, policyRule } from './policy.ts';
+import { familyWeights, familyMean, blendValue, policyRule, cohortRule } from './policy.ts';
 import type { BlendPolicy } from './policy.ts';
 import { LOCATION } from '../config/models.ts';
 import { runIsStale, nativeResolution } from '../api/modelUpdates.ts';
@@ -168,7 +168,7 @@ export function buildForecastSignals(runs: CachedRun[], now = Date.now(), contex
           const difference = reference.value - event.value;
           disagreements.push({ variable, start, end, original: event.value, metOffice: reference.value, difference, flagged: Math.abs(difference) >= DIAGNOSTIC_THRESHOLDS.precipitationProbability });
         }
-        const rule = ruleFor(variable, start);
+        const rule = cohortRule(event.components, ruleFor(variable, start));
         const combined = blendValue([...event.components, ...(reference ? [{ family: 'UKMO' as const, modelId: 'metoffice_blended', value: reference.value }] : [])], rule)!;
         const value = variable === 'precipitation_probability' ? Math.max(0, Math.min(1, combined * (rule?.occurrenceSlope ?? 1) + (rule?.occurrenceIntercept ?? 0))) : combined;
         return { ...event, value, ...(reference ? { metOfficeProbability: reference.value, provenance: [...event.provenance, provenanceOf(metOffice!)] } : {}) };

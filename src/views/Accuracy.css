@@ -1,0 +1,17 @@
+.view-accuracy { max-width: 1100px; margin: auto; line-height: 1.6; }
+.view-accuracy h1 { font-size: 1.8rem; margin-bottom: .5rem; }
+.view-accuracy h2 { font-size: 1.15rem; margin-bottom: .7rem; }
+.view-accuracy p { margin: .8rem 0; }
+.accuracy-card { background: #172332; border: 1px solid #ffffff20; border-radius: 14px; padding: 20px; margin: 22px 0; }
+.accuracy-controls { display: flex; flex-wrap: wrap; gap: 18px; margin: 25px 0; }
+.accuracy-controls label { display: flex; flex-direction: column; gap: 8px; }
+.accuracy-controls select { color: #edf3fa; background: #172332; border: 1px solid #ffffff38; padding: 10px; min-height: 44px; border-radius: 7px; font-size: 1rem; }
+.accuracy-scroll { overflow-x: auto; }
+.accuracy-scroll-hint { font-size: .875rem; color: #aebed0; }
+.view-accuracy tbody th { position: sticky; left: 0; background: #172332; z-index: 1; }
+.view-accuracy table { border-collapse: collapse; min-width: 600px; width: 100%; font-size: .9rem; }
+.view-accuracy td, .view-accuracy th { text-align: left; padding: 12px 10px; border-bottom: 1px solid #ffffff20; font-variant-numeric: tabular-nums; }
+.view-accuracy details { margin-top: 18px; }
+.view-accuracy summary { cursor: pointer; padding: 10px 0; min-height: 44px; }
+.view-accuracy li { margin: 10px 0 10px 20px; overflow-wrap: anywhere; }
+@media (max-width: 700px) { .accuracy-card { padding: 16px; } .view-accuracy { font-size: .95rem; } }

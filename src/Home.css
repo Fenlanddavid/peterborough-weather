@@ -256,6 +256,17 @@ body:has(.app--home) {
 }
 
 /* Regime badge on home view */
+.app--home .rain-window-button { border: 0; background: none; color: #b8d9f0; cursor: pointer; text-decoration: underline; font: inherit; min-height: 44px; padding: 8px 0; }
+.app--home .hourly-navigation { display: flex; gap: 8px; flex-wrap: wrap; margin: -6px 0 18px; }
+.app--home .hourly-navigation button { font: inherit; font-size: 12px; min-height: 44px; padding: 7px 10px; border: 1px solid var(--home-line); border-radius: 7px; background: #ffffff05; color: #c3d9ea; cursor: pointer; }
+.app--home .rain-windows { border-top: 1px solid var(--home-line); margin-top: 16px; padding-top: 6px; font-size: 13px; }
+.app--home .rain-windows summary, .app--home .forecast-uncertainty summary { cursor: pointer; min-height: 44px; padding: 12px 0; }
+.app--home .rain-windows p { margin: 8px 0 14px; color: var(--home-muted); }
+.app--home .rain-windows ul { list-style: none; }
+.app--home .rain-windows li { display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--home-line); padding: 12px 0; scroll-margin: 30px; }
+.app--home .rain-windows li:target { background: #b8d9f014; }
+.app--home .forecast-uncertainty { order: 4; margin: 16px 0; padding: 4px 18px; border: 1px solid var(--home-line); border-radius: 12px; font-size: 13px; }
+.app--home .forecast-uncertainty p { color: var(--home-muted); margin-bottom: 14px; line-height: 1.7; }
 .app--home .regime-badge { margin-bottom: 30px; }
 .app--home .regime-badge-inner { padding: 20px 22px; border: 1px solid #d4b8e819; border-radius: 16px; background: radial-gradient(ellipse at 100% 0%, #c4a8e40a, transparent 80%), #1c1a28; }
 .app--home .regime-badge-header { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }

@@ -1,12 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { parseEnsemble, ENSEMBLE_MODELS, rotateSnapshot } from '../src/forecast/ensembles.ts';
+import { parseEnsemble, ENSEMBLE_MODELS, rotateSnapshot, validateEnsembleSnapshot } from '../src/forecast/ensembles.ts';
 import type { EnsembleSnapshot } from '../src/forecast/ensembles.ts';
-import { buildEnsembleIndex, PRECIP_3H, SNOW, GUST, FROST, weightedMedian } from '../src/forecast/events.ts';
+import { buildEnsembleIndex, PRECIP_3H, SNOW, GUST, FROST, weightedMedian, dailyTemperatureRanges } from '../src/forecast/events.ts';
 import { HOUR } from '../src/data/contracts.ts';
 const fixture = async (id: string) => JSON.parse(await readFile(new URL(`fixtures/live/${id}.response.txt`, import.meta.url), 'utf8'));
 const start = Date.parse('2026-10-21T00:00Z');
+test('shared snapshots enforce canonical units and daily temperature ranges use complete member extrema', async () => {
+  const s = { ...parseEnsemble(await fixture('ensemble-ecmwf_ifs025-temperature_2m'), 'ecmwf_ifs025', start), identity: 'shared' };
+  assert.equal(validateEnsembleSnapshot(s).modelId, 'ecmwf_ifs025');
+  assert.throws(() => validateEnsembleSnapshot({ ...s, units: { ...s.units, temperature_2m: 'K' } }), /units/);
+  const times = s.times.slice(0, 24);
+  const range = dailyTemperatureRanges(buildEnsembleIndex([s]), times)!;
+  assert.ok(range.high[0] <= range.high[1]); assert.ok(range.low[0] <= range.low[1]);
+  assert.equal(dailyTemperatureRanges(buildEnsembleIndex([s]), [s.times[0] - HOUR]), null);
+});
 /** Synthetic edge-case data, separate from saved live API responses. */
 function synthetic(modelId = 'ecmwf_ifs025', expected = 5): EnsembleSnapshot {
   return { provider: 'synthetic test', modelId, issuedAt: null, sourceTime: null, fetchedAt: start, validFrom: start, validTo: start + 6 * HOUR, units: { precipitation: 'mm' }, coverage: 'synthetic', identity: 'test', expected, nativeHours: 1, warnings: [], times: Array.from({ length: 6 }, (_, i) => start + i * HOUR), members: { precipitation: Object.fromEntries(Array.from({ length: expected }, (_, i) => [String(i), [99, 0, 0, 0, 0, 0]])) } };

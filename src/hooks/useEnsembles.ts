@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { ENSEMBLE_MODELS, fetchEnsemble } from '../forecast/ensembles';
 import type { SnapshotPair } from '../forecast/ensembles';
 import type { SourceResult } from '../data/contracts';
-import { HOUR } from '../data/contracts';
 import { cachedResource } from '../data/resource';
 import { buildEnsembleIndex } from '../forecast/events';
 import { useLocalNow } from './useLocalTime';
@@ -29,7 +28,7 @@ export function useEnsembles(enabled = true) {
     };
     const onVisibility = () => { if (document.hidden) controller?.abort(); else void update(); };
     void update();
-    const timer = setInterval(() => void update(), 3 * HOUR);
+    const timer = setInterval(() => void update(), 15 * 60_000);
     document.addEventListener('visibilitychange', onVisibility);
     return () => { alive = false; clearInterval(timer); controller?.abort(); document.removeEventListener('visibilitychange', onVisibility); };
   }, [enabled]);

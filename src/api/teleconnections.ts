@@ -28,6 +28,11 @@ export interface TeleconnectionSnapshot {
   mjo: MJOData | null;
   fetchedAt: number;
 }
+export function indexAgeDays(date: string | undefined, now = Date.now()): number | null {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const time = Date.parse(`${date}T00:00Z`);
+  return Number.isFinite(time) && time <= now ? Math.floor((now - time) / 86400_000) : null;
+}
 
 interface CachedSnapshot {
   data: TeleconnectionSnapshot;

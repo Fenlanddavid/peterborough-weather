@@ -7,7 +7,7 @@ import { Summary } from './views/Summary';
 import { Seasonal } from './views/Seasonal';
 import { Teleconnections } from './views/Teleconnections';
 import { useWeatherData } from './hooks/useWeatherData';
-import { timeAgo } from './hooks/useLocalTime';
+import { timeAgo, useLocalNow } from './hooks/useLocalTime';
 import { LOCATION } from './config/models';
 import { WeatherIcon } from './components/WeatherIcon';
 import { useEnsembles } from './hooks/useEnsembles';
@@ -18,13 +18,15 @@ import './views/Seasonal.css';
 
 // Recharts is only used here; keep it out of the bundle every other screen waits for.
 const Trends = lazy(() => import('./views/Trends').then((module) => ({ default: module.Trends })));
+const Accuracy = lazy(() => import('./views/Accuracy').then(module => ({ default: module.Accuracy })));
 const NightSky = lazy(() => import('./views/NightSky').then((module) => ({ default: module.NightSky })));
 const SourceProbe = import.meta.env.DEV ? lazy(() => import('./views/SourceProbe').then(m => ({ default: m.SourceProbe }))) : null;
 
 function App() {
   const [view, setView] = useState('forecast');
+  const now = useLocalNow().getTime();
   const isOverview = ['forecast', 'summary', 'nightsky', 'seasonal'].includes(view);
-  const { runs, loading, progress, lastUpdated, error, refresh, context, sourceNotes } = useWeatherData();
+  const { runs, loading, progress, lastUpdated, generatedAt, error, refresh, context, sourceNotes } = useWeatherData(view === 'trends');
   const ensembles = useEnsembles(['forecast', 'summary', 'nightsky'].includes(view));
 
   return (
@@ -40,7 +42,7 @@ function App() {
           <button className="home-refresh" onClick={refresh} disabled={loading} aria-label={loading ? 'Updating forecast' : 'Refresh forecast'}><WeatherIcon name="refresh" /><span>{loading ? 'Updating' : 'Refresh'}</span></button>
         </div>
       </header> : <header className="app-header">
-        <h1>{LOCATION.name} Weather Trends</h1>
+        <h1>{LOCATION.name} Weather{view === 'trends' ? ' Trends' : view === 'accuracy' ? ' Accuracy' : ''}</h1>
         <div className="header-meta">
           {lastUpdated && <span className="data-age">Checked: {timeAgo(lastUpdated)}</span>}
           <button className="refresh-btn" onClick={refresh} disabled={loading}>
@@ -56,10 +58,13 @@ function App() {
       <InstallApp />
 
       <main className="app-main">
+        {generatedAt !== null && now - generatedAt > 2 * 3600_000 && <p className="forecast-status" role="status">Shared forecast collected {timeAgo(generatedAt)}. Latest model checks and cached source ages are shown in forecast details.</p>}
+        {error && <p className="error-banner" role="status">Forecast refresh failed: {error}. Saved forecasts remain available.</p>}
         {view === 'forecast' && <Forecast runs={runs} loading={loading} hasError={!!error} lastUpdated={lastUpdated} sourceNotes={sourceNotes} ensembles={ensembles.index} context={context} />}
         {view === 'summary' && <Summary runs={runs} loading={loading} hasError={!!error} ensembles={ensembles.index} context={context} />}
         {view === 'nightsky' && <Suspense fallback={<p role="status">Loading Night Sky…</p>}><NightSky runs={runs} loading={loading} hasError={!!error} ensembles={ensembles.index} context={context} /></Suspense>}
         {view === 'trends' && <Suspense fallback={<p className="forecast-status" role="status">Loading charts…</p>}><Trends runs={runs} /></Suspense>}
+        {view === 'accuracy' && <Suspense fallback={<p role="status">Loading accuracy…</p>}><Accuracy /></Suspense>}
         {view === 'seasonal' && <Seasonal />}
         {view === 'teleconnections' && <Teleconnections />}
         {SourceProbe && <details><summary>Development source probe</summary><Suspense fallback={<p>Loading probes…</p>}><SourceProbe /></Suspense></details>}

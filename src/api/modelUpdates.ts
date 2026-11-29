@@ -2,6 +2,8 @@ import { DETERMINISTIC_MODELS } from '../config/models.ts';
 import { HOUR, finite, utc } from '../data/contracts.ts';
 
 export const PUBLICATION_BUFFER = 10 * 60_000;
+/** API model names and the provider's storage-directory names are not identical. */
+export const metadataUrl = (modelId: string) => `https://api.open-meteo.com/data/${modelId === 'gfs_global' ? 'ncep_gfs013' : modelId}/static/meta.json`;
 export interface ModelUpdate { initialisedAt: number; availableAt: number; cadence: number; nativeHours: number; checkedAt: number }
 export type ModelUpdates = Record<string, ModelUpdate>;
 export function parseModelUpdate(raw: unknown, now = Date.now()): ModelUpdate {
@@ -40,6 +42,14 @@ export function latestRunCandidates(modelId: string, update: ModelUpdate | undef
     if (model.runCycles.includes(new Date(time).getUTCHours()) && now - time >= 6 * HOUR + PUBLICATION_BUFFER) candidates.push(new Date(time).toISOString().slice(0, 16));
   }
   return candidates.slice(0, 2);
+}
+/** One newest probe plus a supported regular cycle for hourly UKV metadata. */
+export function boundedRunCandidates(modelId: string, update: ModelUpdate | undefined, now: number): string[] {
+  const candidates = latestRunCandidates(modelId, update, now);
+  const cycles = DETERMINISTIC_MODELS.find(m => m.id === modelId)?.runCycles ?? [];
+  const fallback = modelId === 'ukmo_uk_deterministic_2km'
+    ? candidates.find(t => cycles.includes(new Date(`${t}Z`).getUTCHours())) : candidates[1];
+  return [...new Set([candidates[0], fallback].filter((t): t is string => !!t))];
 }
 export function nativeResolution(modelId: string, issue: number, valid: number, metadataHours = 1): number {
   const lead = (valid - issue) / HOUR;

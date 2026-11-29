@@ -10,7 +10,6 @@ import { calcChange, calcFlipFlop, calcPersistence, calcTrendSlope } from '../me
 import { generateCommentary } from '../commentary/commentary';
 import { VariableSelector } from '../components/VariableSelector';
 import { toLocalTime } from '../hooks/useLocalTime';
-import { VerificationPanel } from '../components/VerificationPanel';
 
 interface Props {
   runs: CachedRun[];
@@ -195,7 +194,7 @@ export function Trends({ runs }: Props) {
           </div>
         ))}
       </div>
-      <VerificationPanel />
+      <p>Observation scores and automatic learning progress are in the Accuracy tab.</p>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import type { CachedRun } from '../types.ts';
 import { getAllCachedRuns, putCachedRuns, pruneOldRuns, readStore, writeStore } from './db.ts';
 import { BASE_VARIABLES, getRunTasks, makeRunKey } from './runSchedule.ts';
 import { scheduledFetch, HttpError } from '../data/scheduler.ts';
-import { parseModelUpdate, latestRunCandidates } from './modelUpdates.ts';
+import { parseModelUpdate, boundedRunCandidates, metadataUrl } from './modelUpdates.ts';
 import type { ModelUpdates, ModelUpdate } from './modelUpdates.ts';
 import { operationalUrl, parseOperational } from './operational.ts';
 import type { OperationalForecast } from './operational.ts';
@@ -16,7 +16,7 @@ const attempts = new Map<string, { failures: number; retryAt: number }>();
 export async function fetchUpdates(): Promise<ModelUpdates> {
   const entries = await Promise.all(DETERMINISTIC_MODELS.map(async model => {
     try {
-      const raw = await (await scheduledFetch(`https://api.open-meteo.com/data/${model.id}/static/meta.json`, { retries: 0 })).json();
+      const raw = await (await scheduledFetch(metadataUrl(model.id), { retries: 0 })).json();
       return [model.id, parseModelUpdate(raw)] as const;
     } catch { return null; }
   }));
@@ -62,7 +62,8 @@ export interface FetchSummary {
 export async function fetchAllDeterministicRuns(
   cached: CachedRun[],
   onProgress?: (done: number, total: number) => void,
-  onLatest?: (updates: ModelUpdates, operational?: OperationalForecast) => Promise<void>
+  onLatest?: (updates: ModelUpdates, operational?: OperationalForecast) => Promise<void>,
+  options: { backfill?: boolean; maxBackfill?: number; shouldContinue?: () => boolean } = {}
 ): Promise<FetchSummary> {
   await pruneOldRuns();
   const updates = await fetchUpdates();
@@ -79,8 +80,8 @@ export async function fetchAllDeterministicRuns(
   const count = (result: FetchResult) => { if (result === 'deferred') return; summary.requested++; if (result === 'ok') summary.ok++; else if (result === 'unavailable') summary.unavailable++; else summary.failed++; };
   // Complete the newest usable forecast for every model before comparison backfill.
   await Promise.all(DETERMINISTIC_MODELS.map(async model => {
-    for (const runTime of latestRunCandidates(model.id, updates[model.id], Date.now())) {
-      if (typeof document !== 'undefined' && document.hidden) return;
+    for (const runTime of boundedRunCandidates(model.id, updates[model.id], Date.now())) {
+      if (options.shouldContinue?.() === false || typeof document !== 'undefined' && document.hidden) return;
       const existing = cached.filter(r => r.modelId === model.id && r.runTime === runTime);
       if (existing.length >= FORECAST_VARIABLES.length && existing.every(r => !r.values.includes(null))) break;
       tried.add(`${model.id}:${runTime}`);
@@ -90,12 +91,13 @@ export async function fetchAllDeterministicRuns(
     }
   }));
   await onLatest?.(updates, summary.operational);
-  const tasks = getRunTasks(await getAllCachedRuns(), Date.now(), updates).filter(t => !tried.has(`${t.modelId}:${t.runTime}`)).sort((a, b) => b.runTime.localeCompare(a.runTime));
+  if (!options.backfill || options.shouldContinue?.() === false) return summary;
+  const tasks = getRunTasks(await getAllCachedRuns(), Date.now(), updates).filter(t => !tried.has(`${t.modelId}:${t.runTime}`)).sort((a, b) => b.runTime.localeCompare(a.runTime)).slice(0, options.maxBackfill ?? 12);
   let done = 0;
   onProgress?.(0, tasks.length);
   const BATCH_SIZE = 6;
   for (let i = 0; i < tasks.length; i += BATCH_SIZE) {
-    if (typeof document !== 'undefined' && document.hidden) break;
+    if (options.shouldContinue?.() === false || typeof document !== 'undefined' && document.hidden) break;
     await Promise.all(tasks.slice(i, i + BATCH_SIZE).map(async t => {
       const result = await fetchModelRun(t.modelId, t.runTime, t.variables, updates[t.modelId]);
       count(result);

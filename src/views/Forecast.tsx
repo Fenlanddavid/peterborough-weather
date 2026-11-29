@@ -10,7 +10,7 @@ import { buildForecastSignals } from '../forecast/signals';
 import { buildForecastBriefing } from '../metrics/forecastSummary';
 import { buildHourlySlot } from '../metrics/hourlySlot';
 import { getHourlyForecastTimes, getLocalDate, useLocalNow } from '../hooks/useLocalTime';
-import { HOUR } from '../data/contracts';
+import { HOUR, localTime } from '../data/contracts';
 import { SkyIllustration, WeatherIcon } from '../components/WeatherIcon';
 import { MonthlyOutlook } from '../components/MonthlyOutlook';
 import { RegimeBadge } from '../components/RegimeBadge';
@@ -25,7 +25,13 @@ export function Forecast({ runs, lastUpdated = null, ensembles, context, sourceN
   const briefing = useMemo(() => buildForecastBriefing(runs, new Date(hour), { wholeToday: true, ensembles, context }), [runs, hour, ensembles, context]);
   const day = briefing.days[selectedIndex];
   const hourlyScroll = useRef<HTMLDivElement>(null);
+  const rainDetails = useRef<HTMLDetailsElement>(null);
   const hourly = useMemo(() => getHourlyForecastTimes(day.date, now).map(time => buildHourlySlot(signals, time, ensembles)), [day.date, now, signals, ensembles]);
+  const rainWindows = [...new Map(hourly.map(h => [`${h.rainWindow.start}:${h.rainWindow.end}`, h.rainWindow])).values()];
+  const showRainWindow = (start: number) => {
+    if (rainDetails.current) rainDetails.current.open = true;
+    requestAnimationFrame(() => document.getElementById(`rain-window-${start}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  };
   const windyDays = briefing.days.flatMap(d => {
     const text = windOutlook(d);
     return text === null ? [] : [{ date: d.date, label: d.label, text }];
@@ -50,21 +56,23 @@ export function Forecast({ runs, lastUpdated = null, ensembles, context, sourceN
     })}</div></section>
     <section className="hourly-section">
       <div className="section-heading"><div><p className="eyebrow">A closer look</p><h2>{day.label}, hour by hour</h2></div><span>Local time · °C</span></div>
+      <div className="hourly-navigation"><button type="button" onClick={() => hourlyScroll.current?.scrollTo({ left: 0, behavior: 'smooth' })}>{selectedIndex === 0 ? 'Current hour' : 'Midnight'}</button><button type="button" onClick={() => hourlyScroll.current?.scrollBy({ left: -(hourlyScroll.current?.clientWidth ?? 300) * .8, behavior: 'smooth' })}>Earlier hours</button><button type="button" onClick={() => hourlyScroll.current?.scrollBy({ left: (hourlyScroll.current?.clientWidth ?? 300) * .8, behavior: 'smooth' })}>Later hours</button></div>
       <div className="hourly-scroll" ref={hourlyScroll} tabIndex={0} role="region" aria-label="Hourly forecast; scroll horizontally for more hours"><div className="hourly-grid">
         {hourly.map(h => <div className="hourly-item" key={h.start} role="group" aria-label={h.accessible.interval}>
           <span className="hourly-time">{h.display.time}</span>
           <span className={`hourly-condition hourly-condition--${h.condition.icon ?? 'unknown'}`} role="img" aria-label={h.condition.description ?? h.condition.label} title={h.condition.label}>{h.condition.icon ? <WeatherIcon name={h.condition.icon} /> : <span>—</span>}</span>
           <strong><span aria-hidden="true">{h.display.temperature}</span><span className="hourly-sr-only">{h.accessible.temperature}</span></strong>
-          <span className="hourly-rain"><WeatherIcon name="drop" /><span aria-hidden="true">{h.display.precipitation}</span><span className="hourly-sr-only">{h.accessible.precipitation}</span></span>
+          <span className="hourly-rain"><WeatherIcon name="drop" />{h.coarseRain ? <button type="button" className="rain-window-button" onClick={() => showRainWindow(h.rainWindow.start)} aria-label={`Rain window ${localTime(h.rainWindow.start)} to ${localTime(h.rainWindow.end)}`}>{h.display.precipitation}</button> : <><span aria-hidden="true">{h.display.precipitation}</span><span className="hourly-sr-only">{h.accessible.precipitation}</span></>}</span>
           <span className="hourly-wind"><span aria-hidden="true">Wind {h.display.wind}</span><span className="hourly-sr-only">{h.accessible.wind}</span></span>
           <span className="hourly-gust"><span aria-hidden="true">Gust {h.display.gust}</span><span className="hourly-sr-only">{h.accessible.gust}</span></span>
-          {h.start === h.rainWindow.start && h.rainWindow.value !== null && <span className="hourly-window">{(h.rainWindow.end - h.rainWindow.start) / HOUR}h: {h.rainWindow.basis === 'ensemble-probability' ? 'rain probability' : 'wet agreement'} {eventPercent(h.rainWindow.value)}</span>}
           {h.condition.risks?.map(r => <span className="hourly-risk" key={r.label}>{r.label} risk</span>)}
           {h.cached && <span className="hourly-cached">Cached</span>}
         </div>)}
       </div></div>
+      <details className="rain-windows" ref={rainDetails} key={day.date}><summary>Rain in 3–6 hour windows</summary><p>These windows remain visible when their start hour has passed. Amounts cover the whole stated interval.</p><ul>{rainWindows.map(w => <li id={`rain-window-${w.start}`} key={`${w.start}:${w.end}`}><strong>{localTime(w.start)}–{localTime(w.end)}</strong><span>{w.value === null ? 'Rain estimate unavailable' : `${w.basis === 'ensemble-probability' ? 'Rain probability estimate' : 'Wet agreement'} ${eventPercent(w.value)} · ${w.threshold}`}</span>{w.expectedAmount !== null && <span>{w.basis === 'ensemble-probability' ? 'Expected rain' : 'Blended rain'}: {formatPrecipitation(w.expectedAmount)}</span>}</li>)}</ul></details>
       <p className="hourly-caption">Temperature and wind are at the shown time. Precipitation and gusts cover the following hour. Rain windows respect three- or six-hour native timing. Daily rain totals use ensemble expectations where available; hourly amounts use the deterministic blend, so these different statistics may not add to the same total.</p>
     </section>
+    <details className="forecast-uncertainty"><summary>{day.label}: forecast range and confidence</summary>{day.temperatureRanges ? <p>Daily highs {Math.floor(day.temperatureRanges.high[0])}–{Math.ceil(day.temperatureRanges.high[1])}°C; lows {Math.floor(day.temperatureRanges.low[0])}–{Math.ceil(day.temperatureRanges.low[1])}°C across the middle 80% of the family-weighted ensemble. This describes uncalibrated model spread.</p> : <p>A complete fresh ensemble temperature range is unavailable.</p>}<p>{selectedIndex >= 4 ? 'Further ahead, temperatures and rain timing are less certain. Treat the daily figures as planning guidance and check again closer to the day.' : 'Rain timing follows the models’ available three- or six-hour windows. Check the latest forecast before making time-sensitive plans.'} Recent measured errors and observation coverage are in Accuracy.</p></details>
     <details className="forecast-note"><summary>Forecast sources and learning</summary><p>Local policy: {context?.policy?.rules.some(r => r.location === 'peterborough') ? context.policy.version : DEFAULT_VERSION}. Published revision: {context?.policy?.version ?? DEFAULT_VERSION}. Lead-dependent defaults and the optional Met Office split are configured heuristics. Measured accuracy improvement has not yet been established.</p>
       <p>No validated numerical radar nowcast is connected. The immediate forecast uses fresh model output; a radar image would not provide a numerical nowcast.</p>
       {context?.operational && <p>The latest UKV forecast product is separate from archived Single Runs. Its response issue time is not supplied; provider metadata is a reference only. Repeated identical downloads retain their original first-seen time.</p>}

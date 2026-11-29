@@ -59,6 +59,27 @@ export function weightedQuantile(values: { value: number; weight: number }[], pr
   for (const item of sorted) { cumulative += item.weight; if (cumulative >= probability * total - 1e-12) return item.value; }
   return sorted.at(-1)?.value ?? null;
 }
+/** Complete daily extrema per member, then quantiles of the equal-family mixture.
+ * These describe model spread; they are not calibrated confidence intervals. */
+export function dailyTemperatureRanges(index: EnsembleIndex | undefined, times: number[]) {
+  if (!index || !times.length) return null;
+  const systems = index.snapshots.flatMap(snapshot => {
+    const lookup = new Map(snapshot.times.map((t, i) => [t, i]));
+    const extrema = Object.values(snapshot.members.temperature_2m ?? {}).flatMap(member => {
+      const values = times.map(t => { const i = lookup.get(t); return i === undefined ? null : member[i]; });
+      if (values.some(v => v === null || !Number.isFinite(v))) return [];
+      return [{ high: Math.max(...values as number[]), low: Math.min(...values as number[]) }];
+    });
+    return extrema.length >= Math.ceil(snapshot.expected * .8) ? [{ modelId: snapshot.modelId, family: snapshot.family!, extrema }] : [];
+  });
+  if (!systems.length) return null;
+  const weighted = familyWeights(systems);
+  const range = (field: 'high' | 'low'): [number, number] => {
+    const mixture = weighted.flatMap(s => s.source.extrema.map(e => ({ value: e[field], weight: s.weight / s.source.extrema.length })));
+    return [weightedQuantile(mixture, .1)!, weightedQuantile(mixture, .9)!];
+  };
+  return { high: range('high'), low: range('low'), systems: systems.length };
+}
 export interface EnsembleIndex {
   snapshots: EnsembleSnapshot[];
   event(spec: EventSpec, start: number, end: number): EventEstimate;

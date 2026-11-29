@@ -1,0 +1,32 @@
+[
+  {
+    "width": 390,
+    "tomorrowHours": 24,
+    "midnight": true,
+    "rainWindows": true,
+    "uncertainty": true,
+    "accuracy": true,
+    "providerRequests": 0,
+    "pageErrors": []
+  },
+  {
+    "width": 320,
+    "tomorrowHours": 24,
+    "midnight": true,
+    "rainWindows": true,
+    "uncertainty": true,
+    "accuracy": true,
+    "providerRequests": 0,
+    "pageErrors": []
+  },
+  {
+    "width": 1280,
+    "tomorrowHours": 24,
+    "midnight": true,
+    "rainWindows": true,
+    "uncertainty": true,
+    "accuracy": true,
+    "providerRequests": 0,
+    "pageErrors": []
+  }
+]

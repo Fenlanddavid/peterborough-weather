@@ -1,9 +1,13 @@
 import { mkdir, readFile, writeFile, rename, readdir, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { DETERMINISTIC_MODELS, LOCATION } from '../../src/config/models.ts';
+import { DETERMINISTIC_MODELS, LOCATION, RUN_LOOKBACK_HOURS } from '../../src/config/models.ts';
 import { finite, HOUR, utc } from '../../src/data/contracts.ts';
-import { parseModelUpdate, latestRunCandidates } from '../../src/api/modelUpdates.ts';
+import { parseModelUpdate, boundedRunCandidates, metadataUrl } from '../../src/api/modelUpdates.ts';
+import { BASE_VARIABLES, getRunTasks, makeRunKey } from '../../src/api/runSchedule.ts';
+import { HttpError } from '../../src/data/scheduler.ts';
+import { buildAccuracy, learningProgress } from '../../src/verification/accuracy.ts';
+import type { AccuracyProduct } from '../../src/verification/accuracy.ts';
 import type { ModelUpdates } from '../../src/api/modelUpdates.ts';
 import { operationalUrl, parseOperational } from '../../src/api/operational.ts';
 import type { OperationalForecast } from '../../src/api/operational.ts';
@@ -40,7 +44,7 @@ export function forecastStore(root: URL): CollectorStore {
   };
 }
 interface SiteConfig { id: string; latitude: number; longitude: number; elevation?: number }
-interface SavedSite { location: SiteConfig; runs: CachedRun[]; ensembles: EnsembleSnapshot[]; operational?: OperationalForecast; checkedAt: number }
+interface SavedSite { location: SiteConfig; runs: CachedRun[]; ensembles: EnsembleSnapshot[]; operational?: OperationalForecast; checkedAt: number; comparisonAttempts?: Record<string, number> }
 export interface Generation { schema: 1; generatedAt: number; modelVersion: string; policyVersion: string; context: ForecastContext; sites: SavedSite[]; cases: LearningCase[]; candidateRules: LearningState['candidates'] }
 interface StoredGeneration extends Omit<Generation, 'sites' | 'context'> { inputs: { path: string; fetchedAt: number }[]; contextPath: string }
 export async function collectRain(store: CollectorStore, now: number, failures: string[], fetchJson: ReturnType<typeof budgetedCollectorJson>): Promise<{ gauge?: RainGauge; observations: LearningObservation[] }> {
@@ -88,20 +92,31 @@ export async function collectRain(store: CollectorStore, now: number, failures: 
   return { gauge, observations: gaugeObservations(gauge, readings, now) };
 }
 async function collectSite(site: SiteConfig, previous: SavedSite | undefined, updates: ModelUpdates, now: number, failures: string[], fetchJson: ReturnType<typeof budgetedCollectorJson>): Promise<SavedSite> {
-  const records = new Map((previous?.runs ?? []).filter(r => utc(r.runTime) >= now - 2 * DAY).map(r => [r.key, r]));
+  const records = new Map((previous?.runs ?? []).filter(r => utc(r.runTime) >= now - (site.id === 'peterborough' ? RUN_LOOKBACK_HOURS * HOUR : 2 * DAY)).map(r => [r.key, r]));
+  const comparisonAttempts = Object.fromEntries(Object.entries(previous?.comparisonAttempts ?? {}).filter(([key, time]) => finite(time) && utc(key.split('__')[1]) >= now - RUN_LOOKBACK_HOURS * HOUR));
   for (const model of DETERMINISTIC_MODELS) {
-    for (const runTime of latestRunCandidates(model.id, updates[model.id], now)) {
+    for (const runTime of boundedRunCandidates(model.id, updates[model.id], now)) {
       const saved = [...records.values()].filter(r => r.modelId === model.id && r.runTime === runTime);
       if (saved.length && now - Math.max(...saved.map(r => r.fetchedAt)) < HOUR) break;
       try {
         let raw;
         try { raw = await fetchJson(runUrl(model.id, runTime, FORECAST_VARIABLES, site)); }
-        catch { raw = await fetchJson(runUrl(model.id, runTime, ['temperature_2m', 'precipitation', 'wind_speed_10m', 'wind_gusts_10m'], site)); }
+        catch (error) { if (!(error instanceof HttpError) || error.status !== 400) throw error; raw = await fetchJson(runUrl(model.id, runTime, BASE_VARIABLES, site)); }
         const next = parseRun(raw, model.id, runTime, FORECAST_VARIABLES, now, updates[model.id]);
         if (!next.length) continue;
         next.forEach(r => records.set(r.key, r)); break;
       } catch (error) { failures.push(`${site.id}/${model.id}/${runTime}: ${String(error)}`); }
     }
+  }
+  // Shared history grows centrally; opening the home screen never downloads a
+  // five-day archive from every provider on every new device.
+  if (site.id === 'peterborough') {
+    const tasks = getRunTasks([...records.values()], now, updates).filter(t => utc(t.runTime) <= now - 18 * HOUR && !records.has(makeRunKey(t.modelId, t.runTime, 'temperature_2m')) && now - (comparisonAttempts[`${t.modelId}__${t.runTime}`] ?? 0) >= DAY).sort((a, b) => b.runTime.localeCompare(a.runTime) || a.modelId.localeCompare(b.modelId)).slice(0, 6);
+    for (const task of tasks) try {
+      comparisonAttempts[`${task.modelId}__${task.runTime}`] = now;
+      const next = parseRun(await fetchJson(runUrl(task.modelId, task.runTime, BASE_VARIABLES, site)), task.modelId, task.runTime, BASE_VARIABLES, now, updates[task.modelId]);
+      next.forEach(r => records.set(r.key, r));
+    } catch (error) { failures.push(`Shared comparison ${task.modelId}/${task.runTime}: ${String(error)}`); }
   }
   let operational = previous?.operational;
   const ukvUpdate = updates.ukmo_uk_deterministic_2km;
@@ -125,7 +140,7 @@ async function collectSite(site: SiteConfig, previous: SavedSite | undefined, up
   }
   const newest = new Map<string, string[]>();
   for (const r of records.values()) { const list = newest.get(r.modelId) ?? []; if (!list.includes(r.runTime)) list.push(r.runTime); newest.set(r.modelId, list.sort().slice(-2)); }
-  return { location: site, runs: [...records.values()].filter(r => newest.get(r.modelId)?.includes(r.runTime)), ensembles, operational, checkedAt: now };
+  return { location: site, runs: [...records.values()].filter(r => site.id === 'peterborough' || newest.get(r.modelId)?.includes(r.runTime)), ensembles, operational, checkedAt: now, ...(site.id === 'peterborough' ? { comparisonAttempts } : {}) };
 }
 export function generateCases(site: SavedSite, context: ForecastContext, state: LearningState, now: number): LearningCase[] {
   const localContext = { ...context, location: site.location.id, coordinates: site.location, operational: site.operational, metOffice: site.location.id === 'peterborough' ? context.metOffice : undefined };
@@ -175,6 +190,10 @@ export async function collectForecastUpgrade(root: URL, apiKey: string | undefin
   const fetchJson = budgetedCollectorJson(store, fetch, now);
   await mkdir(new URL('forecast/archive/', root), { recursive: true });
   const failures: string[] = [];
+  const optionalRead = async <T>(path: string, fallback: T): Promise<T> => {
+    try { return await store.read(path, fallback); }
+    catch (error) { failures.push(`Optional ${path} retained/rebuilt: ${String(error)}`); return fallback; }
+  };
   try { await collectMetOffice(store, apiKey, now); } catch (error) { failures.push(`Optional Met Office cache/budget: ${String(error)}`); }
   let previous: { sites: SavedSite[]; generatedAt: number } = { sites: [], generatedAt: 0 };
   try { previous = await store.read('forecast/collector-cache.json', previous); if (!Array.isArray(previous.sites) || !finite(previous.generatedAt)) throw new Error('Invalid collector cache'); } catch (error) { previous = { sites: [], generatedAt: 0 }; failures.push(`Collector cache rejected: ${String(error)}`); }
@@ -189,7 +208,7 @@ export async function collectForecastUpgrade(root: URL, apiKey: string | undefin
   const sites: SiteConfig[] = [{ id: 'peterborough', ...LOCATION }, ...(observations.station ? [{ ...observations.station }] : []), ...(rainfall.gauge ? [{ id: rainfall.gauge.id, latitude: rainfall.gauge.latitude, longitude: rainfall.gauge.longitude }] : [])];
   const updates: ModelUpdates = {};
   for (const model of DETERMINISTIC_MODELS) {
-    try { updates[model.id] = parseModelUpdate(await fetchJson(`https://api.open-meteo.com/data/${model.id}/static/meta.json`), now); }
+    try { updates[model.id] = parseModelUpdate(await fetchJson(metadataUrl(model.id)), now); }
     catch (error) { failures.push(`${model.id} publication metadata: ${String(error)}`); }
   }
   const context: ForecastContext = { updates, policy: derivePeterboroughPolicy(state.active) };
@@ -229,12 +248,21 @@ export async function collectForecastUpgrade(root: URL, apiKey: string | undefin
   const contextPath = await archiveInput(context);
   if (!today.some(g => Math.floor(g.generatedAt / HOUR) === Math.floor(now / HOUR))) today.push({ schema: generation.schema, generatedAt: now, modelVersion: generation.modelVersion, policyVersion: generation.policyVersion, cases, candidateRules: generation.candidateRules, inputs, contextPath });
   const temp = new URL(`forecast/archive/${day}.json.gz.tmp`, root); await writeFile(temp, gzipSync(JSON.stringify(today))); await rename(temp, archiveFile);
-  const matchedObservations = [...metarLearningObservations(observations.observations), ...rainfall.observations];
+  const storedObservations = await optionalRead<LearningObservation[]>('forecast/observations.json', []);
+  const olderObservations = Array.isArray(storedObservations) ? storedObservations : [];
+  const knownObservations = new Map(olderObservations.map(o => [o.id, o]));
+  const matchedObservations = [...metarLearningObservations(observations.observations), ...rainfall.observations].map(o => {
+    const old = knownObservations.get(o.id);
+    return old && old.value === o.value && old.quality === o.quality ? { ...o, collectedAt: Math.min(o.collectedAt, old.collectedAt) } : o;
+  });
   await store.save('forecast/observations.json', matchedObservations);
   const historyMap = new Map<string, LearningCase>();
   const due = state.evaluatedAt < weekStart(now - 2 * DAY);
+  const previousAccuracy = await optionalRead<AccuracyProduct | null>('forecast/accuracy.json', null);
+  const accuracyDue = !previousAccuracy || !finite(previousAccuracy.evaluatedAt) || now - previousAccuracy.evaluatedAt >= 20 * HOUR;
+  const previousDiagnostics = await optionalRead<{ evaluationCaseCount?: number; evaluationAt?: number } | null>('forecast/diagnostics.json', null);
   const liveInputs = new Set<string>();
-  if (due) for (const name of (await readdir(new URL('forecast/archive/', root))).filter(n => /^\d{4}-\d{2}-\d{2}\.json\.gz$/.test(n)).sort()) {
+  if (due || accuracyDue) for (const name of (await readdir(new URL('forecast/archive/', root))).filter(n => /^\d{4}-\d{2}-\d{2}\.json\.gz$/.test(n)).sort()) {
     if (Date.parse(name.slice(0, 10)) < now - 120 * DAY) { await unlink(new URL(`forecast/archive/${name}`, root)); continue; }
     const records: StoredGeneration[] = JSON.parse(gunzipSync(await readFile(new URL(`forecast/archive/${name}`, root))).toString());
     for (const row of matchLearning(records.flatMap(g => g.cases).filter(c => c.start <= now && c.start >= now - 100 * DAY), matchedObservations)) {
@@ -243,6 +271,7 @@ export async function collectForecastUpgrade(root: URL, apiKey: string | undefin
     }
     for (const record of records) { if (record.contextPath) liveInputs.add(record.contextPath); for (const input of record.inputs ?? []) liveInputs.add(input.path); }
   }
+  if (accuracyDue) await store.save('forecast/accuracy.json', buildAccuracy([...historyMap.values()], matchedObservations, now, collected.map(s => ({ id: s.location.id, name: s.location.id === 'peterborough' ? 'Central Peterborough' : s.location.id === 'EGXT' ? 'Wittering (regional station)' : 'Nearby EA rain gauge', latitude: s.location.latitude, longitude: s.location.longitude }))));
   // Remove only unreferenced generated inputs after the 120-day archive retention.
   if (due) for (const file of (await readdir(sourceDirectory)).filter(n => /^[a-f0-9]{64}\.json\.gz$/.test(n))) if (!liveInputs.has(`forecast/inputs/${file}`)) await unlink(new URL(file, sourceDirectory));
   state = evaluateLearning(state, [...historyMap.values()], matchedObservations, now);
@@ -252,8 +281,13 @@ export async function collectForecastUpgrade(root: URL, apiKey: string | undefin
   if (publishedPolicy) validatePolicy(publishedPolicy, now);
   await store.save('forecast/policy.json', { schema: 1, publishedAt: now, revision: state.active?.version ?? `default-${state.evaluatedAt}`, policy: publishedPolicy ?? null, reason: state.active ? 'Automatically promoted using subsequent observations; monitored weekly' : 'Conservative default; no active policy has passed observation gates' });
   const peterborough = collected.find(s => s.location.id === 'peterborough')!;
-  await store.save('forecast/latest.json', { schema: 1, generatedAt: now, location: 'peterborough', runs: peterborough.runs, updates, operational: peterborough.operational });
+  const latestCycles = new Map<string, string[]>();
+  for (const model of DETERMINISTIC_MODELS) latestCycles.set(model.id, [...new Set(peterborough.runs.filter(r => r.modelId === model.id).map(r => r.runTime))].sort().slice(-2));
+  await store.save('forecast/latest.json', { schema: 1, generatedAt: now, location: 'peterborough', runs: peterborough.runs.filter(r => latestCycles.get(r.modelId)?.includes(r.runTime)), updates, operational: peterborough.operational });
+  await store.save('forecast/comparison.json', { schema: 1, generatedAt: now, location: 'peterborough', runs: peterborough.runs, updates });
+  await store.save('forecast/ensembles.json', { schema: 1, generatedAt: now, location: 'peterborough', snapshots: peterborough.ensembles });
+  await store.save('forecast/health.json', { schema: 1, generatedAt: now, previousGeneratedAt: previous.generatedAt || null, collectionGapHours: previous.generatedAt ? (now - previous.generatedAt) / HOUR : null, overdueThresholdHours: 2, observationThrough: observations.observations.length ? Math.max(...observations.observations.map(o => o.time)) : null, rainfallThrough: rainfall.observations.length ? Math.max(...rainfall.observations.map(o => o.end)) : null, learning: learningProgress(state, now), sourceFailures: failures, accuracyEvaluatedAt: accuracyDue ? now : previousAccuracy?.evaluatedAt ?? null });
   await store.save('forecast/collector-cache.json', { generatedAt: now, sites: collected });
-  await store.save('forecast/diagnostics.json', { generatedAt: now, defaultVersion: DEFAULT_VERSION, activeVersion: state.active?.version ?? DEFAULT_VERSION, derivedPolicyConflicts, evaluationCaseCount: historyMap.size, matchedObservationCount: matchedObservations.length, disagreements: cases.filter(c => c.disagreement?.flagged).map(c => ({ location: c.location, variable: c.variable, start: c.start, end: c.end, original: c.unadjustedValue, metOffice: c.metOfficeValue, ...c.disagreement })), candidates: state.candidates.map(c => ({ id: c.id, state: c.state, trainingCases: c.trainingCases, trainingDates: c.trainingDates, blocks: c.blocks })), changes: state.changes, failures, limitations: ['No validated numerical radar nowcast is connected; immediate outlook uses fresh model data.', 'Active station/gauge weight factors and Met Office shares can transfer to Peterborough. Temperature corrections and occurrence calibration remain observation-location specific; transfer is a heuristic.', 'METAR gust periods are incompatible with preceding-hour maximum gusts; gust learning is disabled without matching observations.', ...(rainfall.gauge?.conventionSource === 'assumed' ? ['EA 15-minute rainfall is assumed period-end (timing error at most 1/12 of a 3-hour window); explicit quality failures remain excluded.'] : []), 'No measured improvement is claimed before observation-based promotion gates pass.'] });
+  await store.save('forecast/diagnostics.json', { generatedAt: now, defaultVersion: DEFAULT_VERSION, activeVersion: state.active?.version ?? DEFAULT_VERSION, derivedPolicyConflicts, evaluationAt: due ? now : previousDiagnostics?.evaluationAt ?? null, evaluationCaseCount: due ? historyMap.size : previousDiagnostics?.evaluationCaseCount ?? 0, matchedObservationCount: matchedObservations.length, disagreements: cases.filter(c => c.disagreement?.flagged).map(c => ({ location: c.location, variable: c.variable, start: c.start, end: c.end, original: c.unadjustedValue, metOffice: c.metOfficeValue, ...c.disagreement })), candidates: state.candidates.map(c => ({ id: c.id, state: c.state, trainingCases: c.trainingCases, trainingDates: c.trainingDates, blocks: c.blocks })), changes: state.changes, failures, limitations: ['No validated numerical radar nowcast is connected; immediate outlook uses fresh model data.', 'Active station/gauge weight factors and Met Office shares can transfer to Peterborough. Temperature corrections and occurrence calibration remain observation-location specific; transfer is a heuristic.', 'METAR gust periods are incompatible with preceding-hour maximum gusts; gust learning is disabled without matching observations.', ...(rainfall.gauge?.conventionSource === 'assumed' ? ['EA 15-minute rainfall is assumed period-end (timing error at most 1/12 of a 3-hour window); explicit quality failures remain excluded.'] : []), 'No measured improvement is claimed before observation-based promotion gates pass.'] });
   console.log(`Forecast upgrade: ${cases.length} new cases; ${state.candidates.filter(c => c.state === 'pending').length} pending automatic candidates; active ${state.active?.version ?? DEFAULT_VERSION}; ${failures.length} source failures retained as diagnostics`);
 }

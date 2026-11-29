@@ -1,6 +1,8 @@
 import { useTeleconnections } from '../hooks/useTeleconnections';
 import { WeatherIcon } from '../components/WeatherIcon';
 import type { TeleconnectionIndex } from '../api/teleconnections';
+import { indexAgeDays } from '../api/teleconnections';
+import { useLocalNow } from '../hooks/useLocalTime';
 
 function IndexCard({ index, label }: { index: TeleconnectionIndex | null; label: string }) {
   if (!index) return (
@@ -52,6 +54,7 @@ function MJOWheel({ phase, amplitude }: { phase: number; amplitude: number }) {
 
 export function Teleconnections() {
   const { snapshot, context, loading, failed, refresh } = useTeleconnections();
+  const age = indexAgeDays(snapshot?.nao?.date ?? snapshot?.ao?.date, useLocalNow().getTime());
 
   const hasData = snapshot && (snapshot.nao || snapshot.ao || snapshot.enso || snapshot.pna || snapshot.ea || snapshot.scand || snapshot.mjo);
 
@@ -76,6 +79,7 @@ export function Teleconnections() {
             : 'Teleconnection data is unavailable.'}
         </div>
       )}
+      {hasData && (age === null || age > 7) && <p className="tc-status" role="status">{age === null ? 'The main index observation date is unknown.' : `The main pattern index is ${age} days old.`} Treat the regime and its impacts as historical context. A successful refresh does not make older observations current.</p>}
 
       {context && (
         <section className="tc-regime" aria-labelledby="regime-title">

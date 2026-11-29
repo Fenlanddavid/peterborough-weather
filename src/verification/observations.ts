@@ -14,7 +14,7 @@ export function metarLearningObservations(rows: Observation[]): LearningObservat
     if (!previous || Math.abs(row.time - hour) < Math.abs(previous.time - hour)) selected.set(hour, row);
   }
   // Gust reports cover a different period, and weather codes are not rainfall gauges.
-  return [...selected].map(([time, row]) => ({ id: row.id, location: row.station.id, latitude: row.station.latitude, longitude: row.station.longitude, start: time, end: time, variable: 'temperature_2m', unit: '°C', definition: TEMPERATURE_DEFINITION, value: row.temperature!, quality: 'accepted', collectedAt: row.fetchedAt }));
+  return [...selected].map(([time, row]) => ({ id: row.id, location: row.station.id, latitude: row.station.latitude, longitude: row.station.longitude, start: time, end: time, observedAt: row.time, variable: 'temperature_2m', unit: '°C', definition: TEMPERATURE_DEFINITION, value: row.temperature!, quality: 'accepted', collectedAt: row.fetchedAt }));
 }
 export interface RainGauge { id: string; latitude: number; longitude: number; measure: string; period: 900; unit: 'mm'; valueType: 'total'; timestampConvention: 'unknown' | 'period-end' | 'period-start'; conventionSource?: 'assumed' | 'documented' }
 export interface GaugeReading { time: number; value: number; quality: 'accepted' | 'provisional' | 'rejected' }

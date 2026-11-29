@@ -35,6 +35,13 @@ test('429 Retry-After persists backoff; subsequent requests are blocked before f
   await assert.rejects(scheduledFetch('https://api.open-meteo.com/v1/forecast?429=2'), /backoff/);
   assert.equal(count, 1);
 });
+test('a caller with zero retries still shares provider backoff with other consumers', async () => {
+  storage(); let count = 0;
+  globalThis.fetch = async () => { count++; return new Response('limited', { status: 429 }); };
+  await assert.rejects(scheduledFetch('https://api.open-meteo.com/v1/forecast?zero-retries=1', { retries: 0 }), /429/);
+  await assert.rejects(scheduledFetch('https://ensemble-api.open-meteo.com/v1/ensemble?zero-retries=2'), /backoff/);
+  assert.equal(count, 1);
+});
 test('bounded transient retry counts HTTP attempts separately and successful data survives storage failure', async () => {
   storage(); let count = 0;
   globalThis.fetch = async () => ++count === 1 ? new Response('retry', { status: 503, headers: { 'Retry-After': '0' } }) : Response.json({ ok: true });

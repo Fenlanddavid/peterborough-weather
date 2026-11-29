@@ -66,7 +66,8 @@ export function utc(value: string): number {
   return Date.parse(/(?:Z|[+-]\d\d:?\d\d)$/.test(value) ? value : `${value}Z`);
 }
 export const isoHour = (time: number) => new Date(time).toISOString().slice(0, 16);
-export const localDate = (time: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(time);
+const dateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' });
+export const localDate = (time: number) => dateFormatter.format(time);
 export const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T12:00Z`) + days * 24 * HOUR).toISOString().slice(0, 10);
 export function localInstant(date: string, hour: number): number {
   const noon = Date.parse(`${date}T12:00Z`);

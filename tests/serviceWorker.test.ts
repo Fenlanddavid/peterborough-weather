@@ -5,6 +5,21 @@ import { runInNewContext } from 'node:vm';
 
 const source = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8');
 type InstallHandler = (event: { waitUntil: (work: Promise<void>) => void }) => void;
+test('shared forecast, comparison, ensemble, accuracy and health products remain network-first', async () => {
+  const scope = 'https://example.com/peterborough-weather/';
+  const cache = new Map<string, Response>(); let handler: any; let version = 1;
+  runInNewContext(source, { URL, Response, AbortSignal, console,
+    self: { registration: { scope }, addEventListener: (name: string, fn: unknown) => { if (name === 'fetch') handler = fn; } },
+    caches: { open: async () => ({ match: async (r: Request) => cache.get(r.url)?.clone(), put: async (r: Request, response: Response) => { cache.set(r.url, response.clone()); } }) },
+    fetch: async () => Response.json({ version }),
+  });
+  for (const name of ['latest', 'comparison', 'ensembles', 'accuracy', 'health']) {
+    const request = new Request(`${scope}data/forecast/${name}.json`);
+    const read = async () => { let response!: Promise<Response>; handler({ request, respondWith: (p: Promise<Response>) => { response = p; } }); return (await response).json(); };
+    version = 1; assert.equal((await read()).version, 1);
+    version = 2; assert.equal((await read()).version, 2);
+  }
+});
 
 test('installs lazy chunks, their CSS and images before making the app available offline', async () => {
   const scope = 'https://example.com/peterborough-weather/';

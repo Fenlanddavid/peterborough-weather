@@ -3,7 +3,7 @@ import type { VariableId } from '../config/models.ts';
 import { getLocalDate, getLocalDayHours, toLocalTime } from '../hooks/useLocalTime.ts';
 import { buildForecastSignals, familyMean } from '../forecast/signals.ts';
 import type { ModelValue, ForecastContext, Disagreement } from '../forecast/signals.ts';
-import { eventTimes, PRECIP_DAY, SNOW, GUST } from '../forecast/events.ts';
+import { eventTimes, PRECIP_DAY, SNOW, GUST, dailyTemperatureRanges } from '../forecast/events.ts';
 import type { EnsembleIndex } from '../forecast/events.ts';
 import type { EventEstimate, Provenance, Family } from '../data/contracts.ts';
 import { HOUR, msToMph, utc, eventPercent } from '../data/contracts.ts';
@@ -36,6 +36,7 @@ export interface SummaryDay {
   rainTiming: string | null;
   modelCount: number;
   temperatureSpread: number | null;
+  temperatureRanges?: ReturnType<typeof dailyTemperatureRanges>;
   paragraphs: string[];
   precipitation: EventEstimate;
   completeModels: number;
@@ -108,6 +109,7 @@ function describeDay(day: SummaryDay): string[] {
   if (day.high !== null && day.low !== null) {
     lines.push(`Temperatures range from ${degrees(day.low)} to ${degrees(day.high)}${day.temperatureHours < day.expectedHours ? ' across the available hours' : ''}.`);
   } else lines.push(`A complete temperature window is unavailable (${day.temperatureHours} of ${day.expectedHours} hours have some data).`);
+  if (day.temperatureRanges) lines.push(`Middle 80% of the family-weighted ensemble daily highs: ${degrees(day.temperatureRanges.high[0])}–${degrees(day.temperatureRanges.high[1])}; lows: ${degrees(day.temperatureRanges.low[0])}–${degrees(day.temperatureRanges.low[1])}. This is uncalibrated model spread, not a verified confidence interval.`);
 
   if (day.rainMm !== null) {
     const amount = day.rainMm.toFixed(1);
@@ -235,6 +237,7 @@ export function buildForecastBriefing(runs: CachedRun[], now: Date, options: Bri
       gustTime: uncertainPeak, gustUpperMph: gustEvent.basis === 'ensemble-probability' && gustEvent.upperAmount !== null && gustEvent.upperAmount !== undefined ? msToMph(gustEvent.upperAmount) : null, gustEvent, gustReference: references[0] ?? null, hazardTiming, disagreements: signals.disagreements.filter(d => d.flagged && d.start >= start && d.start < end),
       rainTiming: rainTiming(hours), modelCount: Math.max(0, ...hours.map((hour) => hour.temperatureModels)),
       temperatureSpread: max(available(hours.map((hour) => hour.temperatureSpread))), paragraphs: [], precipitation, completeModels: rainCohort.length, condition,
+      temperatureRanges: dailyTemperatureRanges(options.ensembles, sampleTimes),
       provenance: [...precipitation.provenance, ...contributors.flatMap(v => v.contributions ?? [v])], stale: contributors.some(v => v.stale),
     };
     day.paragraphs = describeDay(day);

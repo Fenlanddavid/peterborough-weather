@@ -43,13 +43,11 @@ export function getLocalDayHours(dateISO: string): string[] {
   return hours;
 }
 
-/** Today starts with the current hour; other selected days start at 09:00 local time. */
+/** Today starts with the current hour; future days include every local hour. */
 export function getHourlyForecastTimes(dateISO: string, now: Date): string[] {
   const isToday = dateISO === getLocalDate(now);
   const currentHour = Math.floor(now.getTime() / 3600_000) * 3600_000;
-  return getLocalDayHours(dateISO).filter((time) => isToday
-    ? Date.parse(`${time}Z`) >= currentHour
-    : Number(toLocalTime(time, 'time').slice(0, 2)) >= 9);
+  return getLocalDayHours(dateISO).filter((time) => !isToday || Date.parse(`${time}Z`) >= currentHour);
 }
 
 /** Format a UTC ISO string to Europe/London local time */

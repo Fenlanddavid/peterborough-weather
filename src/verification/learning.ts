@@ -21,6 +21,7 @@ export interface LearningObservation {
   id: string; location: string; latitude: number; longitude: number; start: number; end: number;
   variable: PolicyVariable; unit: string; definition: string; value: number;
   quality: 'accepted' | 'provisional' | 'rejected'; collectedAt: number;
+  observedAt?: number; // Actual report time, before rounding to the verifying hour.
 }
 export interface PairedCase extends LearningCase { observed: number; observationId: string }
 export interface Scores { n: number; dates: number; primary: number; bias: number; amountMAE: number | null; falseAlarms: number | null; misses: number | null; reliability: { count: number; forecast: number | null; observed: number | null }[]; persistence: number | null; climatology: number | null }
@@ -47,8 +48,11 @@ const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
 const dateCount = (rows: { start: number }[]) => new Set(rows.map(r => localDate(r.start))).size;
 const probability = (variable: string) => variable === 'precipitation_probability';
 const signature = (rows: LearningCase[]) => [...new Set(rows.flatMap(r => r.sources.map(s => `${s.family}:${s.modelId}`)))].sort().join('|');
-const applies = (r: LearningCase, rule: PolicyRule) => r.location === rule.location && r.variable === rule.variable && (rule.band === -1 || leadBand(r.leadHours) === rule.band);
+const rawModels = (row: LearningCase) => [...new Set(row.sources.filter(s => s.modelId !== 'metoffice_blended').map(s => s.modelId))].sort();
+export const matchesCohort = (row: LearningCase, rule: PolicyRule) => !rule.sourceModels || rawModels(row).join('|') === [...rule.sourceModels].sort().join('|');
+const applies = (r: LearningCase, rule: PolicyRule) => r.location === rule.location && r.variable === rule.variable && (rule.band === -1 || leadBand(r.leadHours) === rule.band) && matchesCohort(r, rule);
 export function predictCase(row: LearningCase, rule?: PolicyRule): number {
+  if (rule && !matchesCohort(row, rule)) rule = undefined;
   const raw = blendValue(row.sources, rule, probability(row.variable) ? 0 : row.leadHours)!;
   return probability(row.variable) ? Math.max(0, Math.min(1, raw * (rule?.occurrenceSlope ?? 1) + (rule?.occurrenceIntercept ?? 0))) : raw;
 }
@@ -61,7 +65,10 @@ export function matchLearning(cases: LearningCase[], observations: LearningObser
   return cases.flatMap(c => {
     if ((c.defaultVersion ?? c.policyVersion) !== DEFAULT_VERSION || c.modelVersion !== MODEL_VERSION || c.generatedAt > c.start || c.leadHours < 0 || c.leadHours > 168 || !finite(c.defaultValue) || !finite(c.activeValue) || !c.sources.length || c.sources.some(s => !finite(s.value)) || probability(c.variable) && !c.probabilityBasis) return [];
     const o = index.get(`${c.location}:${c.variable}:${c.start}:${c.end}:${c.unit}:${c.definition}`);
-    if (!o || Math.abs(o.latitude - c.latitude) > 0.001 || Math.abs(o.longitude - c.longitude) > 0.001) return [];
+    // Older archived METAR observations retain the actual time in their IDs.
+    const legacyReportTime = o && /^EGXT:(\d{13}):/.exec(o.id);
+    const observedAt = o?.observedAt ?? (legacyReportTime ? Number(legacyReportTime[1]) : o?.start);
+    if (!o || !finite(observedAt) || c.generatedAt > Math.min(o.start, observedAt) || Math.abs(o.latitude - c.latitude) > 0.001 || Math.abs(o.longitude - c.longitude) > 0.001) return [];
     return [{ ...c, observed: o.value, observationId: o.id }];
   });
 }
@@ -99,12 +106,26 @@ export function scoreCases(rows: PairedCase[], values: number[], history: Paired
     misses: actualEvents && (isProbability || rows[0]?.variable === 'precipitation' || rows[0]?.variable === 'wind_gusts_10m') ? forecastEvent.filter((v, i) => !v && event[i]).length / actualEvents : null,
     reliability, persistence: persistenceErrors.length ? mean(persistenceErrors) : null, climatology: climateErrors.length ? mean(climateErrors) : null };
 }
+/** Compare models on identical cases from one stable source set. Regional models
+ * cannot be required to exist beyond their horizons, nor gain from easier cases. */
+export function trainingCohort(rows: PairedCase[]): PairedCase[] {
+  const groups = new Map<string, PairedCase[]>();
+  for (const row of rows) {
+    const key = rawModels(row).join('|');
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(row);
+  }
+  return [...groups.entries()].map(([key, group]) => ({ key, rows: independentCases(group) }))
+    .filter(g => g.rows.length >= LEARNING_GATES.trainCases && dateCount(g.rows) >= LEARNING_GATES.trainDates)
+    .sort((a, b) => b.rows.length - a.rows.length || a.key.localeCompare(b.key))[0]?.rows ?? [];
+}
 export function fitRule(rows: PairedCase[], band: number): PolicyRule | null {
-  rows = independentCases(rows);
+  rows = trainingCohort(rows);
   if (rows.length < LEARNING_GATES.trainCases || dateCount(rows) < LEARNING_GATES.trainDates) return null;
   const first = rows[0];
   if (probability(first.variable) && (rows.filter(r => r.observed === 1).length < LEARNING_GATES.events || rows.filter(r => r.observed === 0).length < LEARNING_GATES.nonEvents)) return null;
-  const rule: PolicyRule = { variable: first.variable, band, location: first.location, familyFactors: {}, modelFactors: {}, metOfficeShare: 0.5, temperatureCorrection: 0, occurrenceSlope: 1, occurrenceIntercept: 0 };
+  const rule: PolicyRule = { variable: first.variable, band, location: first.location, sourceModels: rawModels(first), familyFactors: {}, modelFactors: {}, metOfficeShare: 0.5, temperatureCorrection: 0, occurrenceSlope: 1, occurrenceIntercept: 0 };
   // Bounded inverse-error scores with strong shrinkage towards equal weights.
   const models = [...new Set(rows.flatMap(r => r.sources.map(s => s.modelId)))].filter(id => id !== 'metoffice_blended');
   const complete = rows.filter(r => models.every(id => r.sources.some(s => s.modelId === id)));
@@ -216,14 +237,16 @@ export function evaluateLearning(previous: LearningState, cases: LearningCase[],
     groups.get(key)!.push(p);
   }
   for (const rows of groups.values()) {
-    // Fit broad bands when supported; otherwise one shared band reduces parameters.
+    // Fit each supported horizon independently. A sparse short-range band must
+    // not force all other horizons into an incompatible mixed-model group.
     const bands = [...new Set(rows.map(r => leadBand(r.leadHours)))];
     const banded = bands.map(band => ({ band, rows: rows.filter(r => leadBand(r.leadHours) === band) }));
-    const training = banded.every(g => independentCases(g.rows).length >= LEARNING_GATES.trainCases && dateCount(g.rows) >= LEARNING_GATES.trainDates) ? banded : [{ band: -1, rows }];
+    const supported = banded.filter(g => fitRule(g.rows, g.band));
+    const training = supported.length ? supported : [{ band: -1, rows }];
     for (const group of training) {
       const rule = fitRule(group.rows, group.band);
       if (!rule || state.candidates.some(c => c.state === 'pending' && c.rule.location === rule.location && c.rule.variable === rule.variable && c.rule.band === rule.band)) continue;
-      const selected = independentCases(group.rows);
+      const selected = trainingCohort(group.rows);
       state.candidates.push({ id: `candidate-${rule.location}-${rule.variable}-${rule.band}-${boundary}`, rule, createdAt: now, trainingEnd: boundary, trainingCases: selected.length, trainingDates: dateCount(selected), signature: signature(selected), blocks: [], state: 'pending' });
     }
   }

@@ -51,7 +51,7 @@ See [the phase-by-phase implementation report](docs/implementation-report.md) fo
 
 Forecast and Summary now use complete-window family-weighted deterministic signals and separately cached IFS/GEFS/MOGREPS-G ensemble estimates. UKV contributes within its actual forecast range while remaining an overlay in Trends. Percentages explicitly distinguish ensemble estimates, deterministic agreement and recent-run support; none is calibrated.
 
-Night Sky loads Astronomy Engine and satellite.js only when opened. It calculates local darkness, Moon events, planet visibility, local eclipse portions and ISS visible segments, with weather-based observing windows and separate aurora products. Scores and geographic aurora tiers are configurable planning heuristics, not measured seeing or verified visibility probabilities. Legacy observation verification appears in Trends. The automatic learning described below is a separate system with observation-based gates.
+Night Sky loads Astronomy Engine and satellite.js only when opened. It calculates local darkness, Moon events, planet visibility, local eclipse portions and ISS visible segments, with weather-based observing windows and separate aurora products. Scores and geographic aurora tiers are configurable planning heuristics, not measured seeing or verified visibility probabilities. Legacy observation verification appears in Accuracy. The automatic learning described below is a separate system with observation-based gates.
 
 ```sh
 npm test
@@ -117,3 +117,17 @@ and complete-window requirements stay in place.
 Three recent IFS Single Runs confirm missing gusts at +93–149 h; Summary
 lists each day's contributing peak-gust families. No interpolation or new
 fill was added. The optional UKV default factor is not included.
+
+## Review fixes — 29 November 2026
+
+Future-day hourly forecasts now start at local midnight and include every hour, including the repeated or missing hour at clock changes. Today starts at the current hour. Midnight/current-hour and earlier/later controls supplement touch and keyboard scrolling. Rain-window controls open the actual three- or six-hour interval, including a window whose start has already passed. Selected-day details and Summary show complete-member daily temperature ranges from the family-weighted ensemble mixture; these are uncalibrated model spread.
+
+The new **Accuracy** tab shows rolling 7/28-day station/gauge MAE or Brier scores, bias, matched/expected coverage, observation availability, rain reliability and frozen-candidate progress. Scores use forecasts archived before the actual observation timestamp, including the unrounded METAR report time. Each valid interval is counted once per lead band using its earliest eligible generation, so broad bands favour their longer leads. The legacy fixed-lead table remains under a clearly labelled detail. No representative central Peterborough sensor is connected; its extra Met Office contribution remains unverified. No improvement is claimed from the interface or collection fixes alone.
+
+Training chooses a stable raw-model cohort on identical cases, independently for each supported lead band. Regional horizons no longer force every model into a mixed-horizon intersection. New rules retain their source-model cohort and use defaults outside it. The existing minimum dates, cases, wet/dry event counts, two future validation weeks, coverage and rollback gates remain. Existing frozen candidates are not retrospectively refitted.
+
+Fresh shared forecasts and ensembles avoid direct model requests on the home screen. Shared comparison history loads only in Trends; fallback history downloads are bounded to 12 runs per visit/refresh and stop after leaving Trends. The scheduled collector grows the shared five-day comparison archive gradually with at most six extra core requests per collection. All consumers persist provider rate-limit backoff even when retries are disabled. GFS metadata explicitly maps to `ncep_gfs013`. Shared data retains source and first-seen timestamps; a successful download does not invent a new issue time.
+
+The workflow has two trigger opportunities per hour with the existing 45-minute collection gate, checks overdue observations/forecasts/accuracy independently of successful source fallbacks, and retries a failed Pages publication once. **GitHub schedules remain best effort**: this is not an hourly delivery guarantee. Overdue shared data triggers bounded direct checks in the app. Collection health and original evaluation counts/timestamps remain visible between weekly evaluations. Older teleconnection observations are labelled as historical context.
+
+After restoring a snapshot, `npm run report:accuracy` rebuilds descriptive accuracy and shared preview products without provider calls or policy changes. `npm run smoke:review` checks midnight hours, rain details, temperature ranges, Accuracy and zero direct model requests with a fresh shared snapshot at 320/390/1280 pixels. Set `CHROMIUM_PATH` and `SMOKE_URL` for the local production preview as needed. Generated files remain on the `data` branch.
