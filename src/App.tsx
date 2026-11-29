@@ -19,13 +19,14 @@ import './views/Seasonal.css';
 // Recharts is only used here; keep it out of the bundle every other screen waits for.
 const Trends = lazy(() => import('./views/Trends').then((module) => ({ default: module.Trends })));
 const Accuracy = lazy(() => import('./views/Accuracy').then(module => ({ default: module.Accuracy })));
+const Widgets = lazy(() => import('./views/Widgets').then(module => ({ default: module.Widgets })));
 const NightSky = lazy(() => import('./views/NightSky').then((module) => ({ default: module.NightSky })));
 const SourceProbe = import.meta.env.DEV ? lazy(() => import('./views/SourceProbe').then(m => ({ default: m.SourceProbe }))) : null;
 
 function App() {
   const [view, setView] = useState('forecast');
   const now = useLocalNow().getTime();
-  const isOverview = ['forecast', 'summary', 'nightsky', 'seasonal'].includes(view);
+  const isOverview = ['forecast', 'summary', 'nightsky', 'seasonal', 'widgets'].includes(view);
   const { runs, loading, progress, lastUpdated, generatedAt, error, refresh, context, sourceNotes } = useWeatherData(view === 'trends');
   const ensembles = useEnsembles(['forecast', 'summary', 'nightsky'].includes(view));
 
@@ -65,6 +66,7 @@ function App() {
         {view === 'nightsky' && <Suspense fallback={<p role="status">Loading Night Sky…</p>}><NightSky runs={runs} loading={loading} hasError={!!error} ensembles={ensembles.index} context={context} /></Suspense>}
         {view === 'trends' && <Suspense fallback={<p className="forecast-status" role="status">Loading charts…</p>}><Trends runs={runs} /></Suspense>}
         {view === 'accuracy' && <Suspense fallback={<p role="status">Loading accuracy…</p>}><Accuracy /></Suspense>}
+        {view === 'widgets' && <Suspense fallback={<p role="status">Loading widgets…</p>}><Widgets /></Suspense>}
         {view === 'seasonal' && <Seasonal />}
         {view === 'teleconnections' && <Teleconnections />}
         {SourceProbe && <details><summary>Development source probe</summary><Suspense fallback={<p>Loading probes…</p>}><SourceProbe /></Suspense></details>}

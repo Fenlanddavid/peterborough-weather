@@ -21,6 +21,10 @@ jobs:
           java-version: '17'
           cache: gradle
       - name: Prepare Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install widget compile SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Restore widget signing identity
         env:

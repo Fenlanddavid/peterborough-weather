@@ -46,7 +46,7 @@ final class WidgetPainter {
         circle(stageWidth - 70, 69, compact ? 39 : 59, Color.parseColor(night ? "#102D3158" : "#123FF5CF"));
         if (night) for (int i = 0; i < 9; i++) circle(stageWidth - 105 + (i * 29 % 90), 26 + (i * 17 % 68), i % 3 == 0 ? 1.2f : .65f, Color.parseColor("#70D3E2F1"));
         text("PETERBOROUGH", 18, 24, compact ? 9 : 11, MINT, true);
-        String age = data == null ? "SET UP YOUR WIDGET" : now > data.optLong("expiresAt") ? "FORECAST OVERDUE" : "FORECAST · " + WeatherData.format(data.optLong("generatedAt"), "HH:mm");
+        String age = data == null ? "SET UP YOUR WIDGET" : now > data.optLong("expiresAt") ? "FORECAST OVERDUE" : (now - data.optLong("generatedAt") > 7200000L ? "OLDER · " : "FORECAST · ") + WeatherData.format(data.optLong("generatedAt"), "HH:mm");
         if (!compact) text(age, 210, 24, 8, MUTED, false);
         text(hour == null ? "—" : WeatherData.number(hour, "temperature", "°"), 16, compact ? 84 : 100, compact ? 57 : 68, WHITE, false);
         String condition = hour == null ? "Open the weather app" : hour.optString("condition", "Forecast unavailable");
@@ -74,7 +74,7 @@ final class WidgetPainter {
         canvas.save(); canvas.translate(x, y); canvas.scale(scale, scale);
         boolean clear = icon.equals("sun") || icon.equals("moon");
         boolean wet = icon.contains("rain") || icon.contains("drizzle") || icon.equals("storm");
-        if (clear || icon.contains("partly") || icon.equals("cloud")) {
+        if (clear || icon.contains("partly") || icon.equals("cloud-moon") || icon.equals("showers")) {
             if (night || icon.contains("night") || icon.equals("moon")) { circle(-6, -11, 22, Color.parseColor("#E7E6CE")); circle(3, -18, 21, Color.parseColor("#29334F")); }
             else { circle(-7, -12, 23, Color.parseColor("#F4D58F")); for (int i = 0; i < 8; i++) { double a = i * Math.PI / 4; line((float)Math.cos(a) * 29 - 7, (float)Math.sin(a) * 29 - 12, (float)Math.cos(a) * 33 - 7, (float)Math.sin(a) * 33 - 12, Color.parseColor("#B0F4D58F"), 2); } }
         }

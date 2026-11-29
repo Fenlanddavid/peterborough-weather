@@ -56,8 +56,17 @@ try {
     await page.locator('.view-trends').waitFor();
     await page.waitForTimeout(700);
     assert.deepEqual(providerRequests, [], 'fresh shared comparisons require no direct model backfill');
+    await page.getByRole('button', { name: 'Widgets', exact: true }).click();
+    await page.locator('.widget-preview-temperature').first().waitFor();
+    await page.waitForTimeout(400);
+    assert.notEqual(await page.locator('.widget-preview-temperature').first().innerText(), '—');
+    assert.match(await page.getByRole('link', { name: 'Download Android widget', exact: true }).getAttribute('href') ?? '', /releases\/download\/widgets-v1\.0\.0\/peterborough-weather\.apk/);
+    await page.getByRole('button', { name: 'Copy widget script', exact: true }).click();
+    await page.waitForFunction(() => document.body.innerText.includes('Script copied') || !!document.querySelector('.widget-script-fallback textarea'));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: `/tmp/weather-widgets-${width}.png`, fullPage: true });
     assert.deepEqual(errors, []);
-    results.push({ width, tomorrowHours, midnight: true, rainWindows: true, uncertainty: true, accuracy: true, providerRequests: providerRequests.length, pageErrors: errors });
+    results.push({ width, tomorrowHours, midnight: true, rainWindows: true, uncertainty: true, accuracy: true, widgets: true, providerRequests: providerRequests.length, pageErrors: errors });
     await context.close();
   }
   await writeFile(new URL('../docs/review-browser-smoke.json', import.meta.url), JSON.stringify(results, null, 2) + '\n');

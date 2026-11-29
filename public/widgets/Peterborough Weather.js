@@ -47,7 +47,7 @@ function symbolName(icon) {
   if (icon && icon.includes('storm')) return 'cloud.bolt.rain.fill';
   if (icon && (icon.includes('rain') || icon.includes('drizzle'))) return 'cloud.rain.fill';
   if (icon === 'fog') return 'cloud.fog.fill';
-  if (icon && icon.includes('partly')) return night ? 'cloud.moon.fill' : 'cloud.sun.fill';
+  if (icon && (icon.includes('partly') || icon === 'cloud-moon' || icon === 'cloud-stars')) return night ? 'cloud.moon.fill' : 'cloud.sun.fill';
   return 'cloud.fill';
 }
 function icon(stack, name, size) {

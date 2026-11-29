@@ -131,3 +131,13 @@ Fresh shared forecasts and ensembles avoid direct model requests on the home scr
 The workflow has two trigger opportunities per hour with the existing 45-minute collection gate, checks overdue observations/forecasts/accuracy independently of successful source fallbacks, and retries a failed Pages publication once. **GitHub schedules remain best effort**: this is not an hourly delivery guarantee. Overdue shared data triggers bounded direct checks in the app. Collection health and original evaluation counts/timestamps remain visible between weekly evaluations. Older teleconnection observations are labelled as historical context.
 
 After restoring a snapshot, `npm run report:accuracy` rebuilds descriptive accuracy and shared preview products without provider calls or policy changes. `npm run smoke:review` checks midnight hours, rain details, temperature ranges, Accuracy and zero direct model requests with a fresh shared snapshot at 320/390/1280 pixels. Set `CHROMIUM_PATH` and `SMOKE_URL` for the local production preview as needed. Generated files remain on the `data` branch.
+
+## Phone home-screen widgets
+
+Open the **Widgets** tab for live previews and setup. Android uses the signed Peterborough Weather companion APK, with a resizable compact/wide home-screen widget. Its refresh button checks the shared feed, and tapping the forecast opens the full web app. The Android build/lint workflow publishes the installer and checksum under GitHub Releases. Signing credentials remain in encrypted Actions secrets; the local signing identity is outside this repository.
+
+iPhone/iPad uses the supplied Scriptable script, with small, medium and large layouts. Copy it from Widgets into Scriptable, run once, then add a Scriptable home-screen widget and select Peterborough Weather. This is a Scriptable-hosted widget, not an App Store iOS companion. Its JavaScript logic is tested against the documented Scriptable API contract; physical iOS rendering requires device verification.
+
+Both consume the same generated `data/forecast/widget.json`, with explicit Celsius/mph fields, local calendar days, 48 timestamped forecast hours and a six-hour expiry. Missing values stay unknown. Saved offline data retains its original timestamp; expired data cannot supply a current temperature. Widget refreshes are controlled by Android/iOS and are not exact timers. No phone location, provider key or additional weather account is required.
+
+Native Android source is under `companion/android`; build with Java 17 and Android SDK 35 using `./gradlew assembleDebug lintDebug`. Release builds use the repository’s configured signing secrets in `.github/workflows/android-widget.yml`.

@@ -37,7 +37,8 @@ const site = cache.sites.find(s => s.location.id === 'peterborough');
 if (site) {
   const shared = await store.read<{ updates: ForecastContext['updates']; operational: ForecastContext['operational'] }>('forecast/latest.json', { updates: {}, operational: undefined });
   const metOffice = await store.read<ForecastContext['metOffice']>('forecast/metoffice.json', undefined);
-  await store.save('forecast/widget.json', buildWidgetProduct(site.runs as CachedRun[], { ...shared, metOffice }, buildEnsembleIndex(site.ensembles as EnsembleSnapshot[]).atTime(diagnostics.generatedAt), diagnostics.generatedAt));
+  const publication = await store.read<{ policy: ForecastContext['policy'] | null }>('forecast/policy.json', { policy: null });
+  await store.save('forecast/widget.json', buildWidgetProduct(site.runs as CachedRun[], { ...shared, metOffice, policy: publication.policy ?? undefined }, buildEnsembleIndex(site.ensembles as EnsembleSnapshot[]).atTime(diagnostics.generatedAt), diagnostics.generatedAt));
   await store.save('forecast/ensembles.json', { schema: 1, generatedAt: diagnostics.generatedAt, location: 'peterborough', snapshots: site.ensembles });
   await store.save('forecast/comparison.json', { schema: 1, generatedAt: diagnostics.generatedAt, location: 'peterborough', runs: site.runs, updates: (await store.read<{ updates: unknown }>('forecast/latest.json', { updates: {} })).updates });
 }

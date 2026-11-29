@@ -6,6 +6,7 @@
     "rainWindows": true,
     "uncertainty": true,
     "accuracy": true,
+    "widgets": true,
     "providerRequests": 0,
     "pageErrors": []
   },
@@ -16,6 +17,7 @@
     "rainWindows": true,
     "uncertainty": true,
     "accuracy": true,
+    "widgets": true,
     "providerRequests": 0,
     "pageErrors": []
   },
@@ -26,6 +28,7 @@
     "rainWindows": true,
     "uncertainty": true,
     "accuracy": true,
+    "widgets": true,
     "providerRequests": 0,
     "pageErrors": []
   }

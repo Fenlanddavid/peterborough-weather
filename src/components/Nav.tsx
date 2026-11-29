@@ -12,6 +12,7 @@ const technicalTabs = [
   { id: 'nightsky', label: 'Night Sky' },
   { id: 'trends', label: 'Trends' },
   { id: 'accuracy', label: 'Accuracy' },
+  { id: 'widgets', label: 'Widgets' },
   { id: 'seasonal', label: 'Seasonal' },
   { id: 'teleconnections', label: 'Drivers' },
 ];
