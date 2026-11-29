@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-11-29T20:43:47.379741+00:00",
+  "checkedAt": "2026-11-29T21:15:57.232366+00:00",
   "android": {
     "buildAndLint": "passed",
     "signatureVerification": "passed",
@@ -8,7 +8,7 @@
     "bytes": 1670016,
     "sha256": "f380556a3ed7583097b9aae697844c2e0a3b19ce2282b70cff2dc543ab1750ed",
     "publishedChecksumMatched": true,
-    "physicalDeviceTested": false,
+    "physicalDeviceTested": true,
     "version": "1.0.1",
     "versionCode": 2,
     "upgradeSignerMatchesVersion100": true,
@@ -32,6 +32,26 @@
         "resize-150.0.png"
       ],
       "artifact": "android-widget-rendering-checks"
+    },
+    "physicalDevice": {
+      "model": "Pixel 10 Pro",
+      "androidVersion": "17",
+      "installedWidgetVersion": "1.0.1",
+      "installedVersionCode": 2,
+      "screenPixels": [
+        1080,
+        2410
+      ],
+      "densityDpi": 420,
+      "checks": [
+        "Companion activity opens and displays the live forecast",
+        "Existing Pixel Launcher home-screen widget displays correctly",
+        "Moon artwork and temperature text retain their proportions"
+      ],
+      "screenshotsInspected": [
+        "weather-pixel-companion.png",
+        "weather-pixel-home.png"
+      ]
     }
   },
   "iPhone": {

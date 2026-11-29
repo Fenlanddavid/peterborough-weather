@@ -32,8 +32,10 @@ export function Forecast({ runs, lastUpdated = null, ensembles, context, sourceN
     if (!daySelections) return;
     const scroll = hourlyScroll.current;
     const morning = scroll?.querySelector<HTMLElement>('[data-local-time="09:00"]');
-    if (scroll && morning) scroll.scrollTo({
-      left: morning.getBoundingClientRect().left - scroll.getBoundingClientRect().left + scroll.scrollLeft,
+    const first = scroll?.querySelector<HTMLElement>('.hourly-item');
+    // Layout offsets keep the target stable while Android is animating a previous scroll.
+    if (scroll && morning && first) scroll.scrollTo({
+      left: morning.offsetLeft - first.offsetLeft,
       behavior: 'instant',
     });
   }, [day.date, daySelections]);
@@ -67,7 +69,7 @@ export function Forecast({ runs, lastUpdated = null, ensembles, context, sourceN
     <section className="hourly-section">
       <div className="section-heading"><div><p className="eyebrow">A closer look</p><h2>{day.label}, hour by hour</h2></div><span>Local time · °C</span></div>
       <div className="hourly-navigation"><button type="button" onClick={() => hourlyScroll.current?.scrollTo({ left: 0, behavior: 'smooth' })}>{daySelections ? 'Midnight' : 'Current hour'}</button><button type="button" onClick={() => hourlyScroll.current?.scrollBy({ left: -(hourlyScroll.current?.clientWidth ?? 300) * .8, behavior: 'smooth' })}>Earlier hours</button><button type="button" onClick={() => hourlyScroll.current?.scrollBy({ left: (hourlyScroll.current?.clientWidth ?? 300) * .8, behavior: 'smooth' })}>Later hours</button></div>
-      <div className="hourly-scroll" ref={hourlyScroll} tabIndex={0} role="region" aria-label="Hourly forecast; scroll horizontally for more hours"><div className="hourly-grid">
+      <div className="hourly-scroll" key={daySelections} ref={hourlyScroll} tabIndex={0} role="region" aria-label="Hourly forecast; scroll horizontally for more hours"><div className="hourly-grid">
         {hourly.map(h => <div className="hourly-item" key={h.start} data-local-time={h.display.time.slice(0, 5)} role="group" aria-label={h.accessible.interval}>
           <span className="hourly-time">{h.display.time}</span>
           <span className={`hourly-condition hourly-condition--${h.condition.icon ?? 'unknown'}`} role="img" aria-label={h.condition.description ?? h.condition.label} title={h.condition.label}>{h.condition.icon ? <WeatherIcon name={h.condition.icon} /> : <span>—</span>}</span>
