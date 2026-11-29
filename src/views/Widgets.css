@@ -14,7 +14,7 @@
 .widget-artwork { position: absolute; width: 151px; height: 117px; right: 12px; top: 20px; z-index: -1; }
 .widget-preview--small .widget-artwork { width: 95px; height: 85px; right: 0; top: 38px; }
 .widget-preview-temperature { font-size: 65px; font-weight: 300; line-height: 1.08; letter-spacing: -3px; margin: 9px 0 0 -3px; }
-.widget-preview--small .widget-preview-temperature { font-size: 53px; margin-top: 10px; }
+.widget-preview--small .widget-preview-temperature { font-size: 50px; margin-top: 7px; }
 .widget-preview-condition { font-size: 12px; margin-top: 2px; max-width: 235px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .widget-preview--small .widget-preview-condition { font-size: 11px; max-width: 130px; }
 .widget-preview-extremes { color: #bbcedc; font-size: 11px; margin-top: 6px; }
@@ -26,7 +26,7 @@
 .widget-preview--small .widget-preview-metrics { margin-top: 8px; padding-top: 7px; }
 .widget-preview--small .widget-preview-metrics span { font-size: 6px; }
 .widget-preview--small .widget-preview-metrics strong { font-size: 11px; }
-.widget-preview-age { display: block; font-size: 7px; color: #a5bdcf; margin-top: 5px; }
+.widget-preview-age { display: block; font-size: 7px; line-height: 1; color: #a5bdcf; margin-top: 3px; }
 .widget-size-label { display: block; font-size: 12px; color: #a4b7c8; text-align: center; margin-top: 17px; }
 .widget-preview-note { font-size: .85rem; line-height: 1.8; color: #a4b7c8; margin: 22px 0 30px; }
 .widget-install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 36px; }

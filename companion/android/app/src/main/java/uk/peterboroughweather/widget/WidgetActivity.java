@@ -9,7 +9,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Color;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -18,6 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.core.content.ContextCompat;
 
 public final class WidgetActivity extends Activity {
     private ImageView preview;
@@ -46,6 +46,6 @@ public final class WidgetActivity extends Activity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)); params.topMargin = dp(14); column.addView(b, params); b.setOnClickListener(v -> action.run());
     }
     private void updatePreview() { if (preview != null) preview.setImageBitmap(WidgetPainter.draw(WeatherData.cached(this), 720, 360)); }
-    @Override public void onStart() { super.onStart(); if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, new IntentFilter(WeatherData.UPDATED), Context.RECEIVER_NOT_EXPORTED); else registerReceiver(receiver, new IntentFilter(WeatherData.UPDATED)); }
+    @Override public void onStart() { super.onStart(); ContextCompat.registerReceiver(this, receiver, new IntentFilter(WeatherData.UPDATED), ContextCompat.RECEIVER_NOT_EXPORTED); }
     @Override public void onStop() { unregisterReceiver(receiver); super.onStop(); }
 }
