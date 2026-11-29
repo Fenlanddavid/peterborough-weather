@@ -33,12 +33,19 @@ jobs:
           test -n "$WEATHER_WIDGET_KEYSTORE_BASE64"
           printf '%s' "$WEATHER_WIDGET_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/weather-widget.jks"
           chmod 600 "$RUNNER_TEMP/weather-widget.jks"
-      - name: Build and lint signed Android widget
+      - name: Test, build and lint signed Android widget
         working-directory: companion/android
         env:
           WEATHER_WIDGET_KEYSTORE: ${{ runner.temp }}/weather-widget.jks
           WEATHER_WIDGET_PASSWORD: ${{ secrets.WEATHER_WIDGET_PASSWORD }}
-        run: ./gradlew assembleRelease lintRelease --no-daemon
+        run: ./gradlew testDebugUnitTest assembleRelease lintRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-widget-rendering-checks
+          path: |
+            companion/android/app/build/reports/tests/
+            companion/android/app/build/reports/widget-previews/
       - name: Verify and package installer
         run: |
           mkdir -p widget-release
@@ -54,7 +61,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view widgets-v1.0.0 > /dev/null 2>&1; then
-            gh release create widgets-v1.0.0 --target "$GITHUB_SHA" --title 'Peterborough Weather home-screen widget 1.0' --notes 'Signed Android companion for the Peterborough Weather home-screen widget. Supports Android 8 and later. Install the APK, open Peterborough Weather, and choose Add to home screen. The app has no location permission, account or analytics. Forecast refresh timing is controlled by Android. SHA256SUMS.txt verifies the download.'
+          if ! gh release view widgets-v1.0.1 > /dev/null 2>&1; then
+            gh release create widgets-v1.0.1 --target "$GITHUB_SHA" --title 'Peterborough Weather home-screen widget 1.0.1' --notes 'Fixes squashed artwork and text on Pixel launchers. Uses each launcher-reported widget size, adapts to portrait/landscape and preserves artwork proportions when resized. Install this APK over version 1.0.0 to keep your existing widget. Supports Android 8 and later. SHA256SUMS.txt verifies the download.'
           fi
-          gh release upload widgets-v1.0.0 widget-release/peterborough-weather.apk widget-release/SHA256SUMS.txt --clobber
+          gh release upload widgets-v1.0.1 widget-release/peterborough-weather.apk widget-release/SHA256SUMS.txt --clobber
