@@ -68,6 +68,10 @@ try {
     assert.deepEqual(providerRequests, [], 'fresh shared forecasts and ensembles require no direct model requests');
     await page.getByRole('button', { name: 'Accuracy', exact: true }).click();
     await page.getByRole('heading', { name: 'Forecast accuracy', exact: true }).waitFor();
+    await page.getByTestId('temperature-error').waitFor();
+    await page.getByTestId('rain-error').waitFor();
+    assert.equal(await page.locator('.accuracy-technical').getAttribute('open'), null);
+    await page.locator('.accuracy-technical > summary').click();
     await page.getByRole('heading', { name: 'Wittering (regional station)', exact: true }).waitFor();
     assert.ok(await page.locator('.view-accuracy table tbody tr').count() >= 5);
     await page.getByLabel('Measure', { exact: true }).selectOption('precipitation_probability');

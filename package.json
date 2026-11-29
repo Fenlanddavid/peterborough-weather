@@ -20,6 +20,7 @@
     "report:bundle": "node --experimental-strip-types scripts/bundle-report.ts",
     "smoke:upgrade": "node --experimental-strip-types scripts/smoke-upgrade.ts",
     "smoke:review": "node --experimental-strip-types scripts/check-review-browser.ts",
+    "smoke:accuracy": "node --experimental-strip-types scripts/check-accuracy-browser.ts",
     "report:accuracy": "node --experimental-strip-types scripts/rebuild-accuracy.ts",
     "check:collection": "node --experimental-strip-types scripts/check-collection.ts"
   },

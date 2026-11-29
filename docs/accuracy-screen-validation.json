@@ -1,0 +1,45 @@
+{
+  "checkedAt": "2026-11-29T21:31:21.458Z",
+  "results": [
+    {
+      "width": 320,
+      "exactCohorts": true,
+      "simpleDefault": true,
+      "detailsAvailable": true,
+      "noPageOverflow": true,
+      "pageErrors": []
+    },
+    {
+      "width": 411,
+      "exactCohorts": true,
+      "simpleDefault": true,
+      "detailsAvailable": true,
+      "noPageOverflow": true,
+      "pageErrors": []
+    },
+    {
+      "width": 1280,
+      "exactCohorts": true,
+      "simpleDefault": true,
+      "detailsAvailable": true,
+      "noPageOverflow": true,
+      "pageErrors": []
+    },
+    {
+      "scenario": "empty",
+      "passed": true
+    },
+    {
+      "scenario": "zero",
+      "passed": true
+    },
+    {
+      "scenario": "stale",
+      "passed": true
+    },
+    {
+      "scenario": "unavailable",
+      "passed": true
+    }
+  ]
+}

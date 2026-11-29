@@ -30,7 +30,7 @@ function App() {
     if (location.hash === '#widgets' || next === 'widgets') history.replaceState(null, '', `${location.pathname}${location.search}${next === 'widgets' ? '#widgets' : ''}`);
   };
   const now = useLocalNow().getTime();
-  const isOverview = ['forecast', 'summary', 'nightsky', 'seasonal', 'widgets'].includes(view);
+  const isOverview = ['forecast', 'summary', 'nightsky', 'seasonal', 'widgets', 'accuracy'].includes(view);
   const { runs, loading, progress, lastUpdated, generatedAt, error, refresh, context, sourceNotes } = useWeatherData(view === 'trends');
   const ensembles = useEnsembles(['forecast', 'summary', 'nightsky'].includes(view));
 

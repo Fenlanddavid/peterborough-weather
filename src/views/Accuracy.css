@@ -1,4 +1,4 @@
-.view-accuracy { max-width: 1100px; margin: auto; line-height: 1.6; }
+.view-accuracy { max-width: 880px; margin: auto; line-height: 1.6; color: #edf3fa; }
 .view-accuracy h1 { font-size: 1.8rem; margin-bottom: .5rem; }
 .view-accuracy h2 { font-size: 1.15rem; margin-bottom: .7rem; }
 .view-accuracy p { margin: .8rem 0; }
@@ -15,3 +15,54 @@
 .view-accuracy summary { cursor: pointer; padding: 10px 0; min-height: 44px; }
 .view-accuracy li { margin: 10px 0 10px 20px; overflow-wrap: anywhere; }
 @media (max-width: 700px) { .accuracy-card { padding: 16px; } .view-accuracy { font-size: .95rem; } }
+
+.accuracy-intro { margin: 12px 0 26px; }
+.view-accuracy .accuracy-eyebrow { color: #b4d6c5; font-size: 10px; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase; margin: 0 0 10px; }
+.view-accuracy .accuracy-intro h1 { font-size: clamp(28px, 4vw, 38px); line-height: 1.15; font-weight: 500; letter-spacing: -1px; margin: 0 0 12px; }
+.accuracy-intro > p:last-child { color: #aebed0; font-size: 14px; margin: 0; }
+.accuracy-simple-controls { display: flex; gap: 22px; align-items: end; flex-wrap: wrap; margin-bottom: 22px; }
+.accuracy-simple-controls label, .accuracy-period { display: flex; flex-direction: column; gap: 7px; font-size: 12px; color: #b7c7d5; }
+.accuracy-simple-controls select { font: inherit; font-size: 14px; min-height: 44px; border: 1px solid #425265; border-radius: 9px; padding: 9px 30px 9px 12px; color: #edf3fa; background: #172332; }
+.accuracy-period > div { display: flex; gap: 4px; padding: 3px; border: 1px solid #425265; border-radius: 9px; background: #172332; }
+.accuracy-period button { min-height: 36px; padding: 5px 14px; border: 0; border-radius: 6px; background: transparent; color: #bbcbd8; font: inherit; cursor: pointer; }
+.accuracy-period button[aria-pressed="true"] { background: #bbdccc; color: #132c29; font-weight: 600; }
+.view-accuracy :is(button, select, summary):focus-visible { outline: 2px solid #bbdccc; outline-offset: 3px; }
+.accuracy-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.accuracy-result { border: 1px solid #34485b; border-radius: 18px; padding: 23px; min-width: 0; background: linear-gradient(135deg, #1d3441, #152330); }
+.accuracy-result--rain { background: linear-gradient(135deg, #1d3046, #152330); }
+.accuracy-result-heading { display: flex; gap: 10px; align-items: center; }
+.view-accuracy .accuracy-result-heading h2 { font-size: 16px; font-weight: 500; margin: 0; }
+.accuracy-result-icon { display: grid; place-items: center; color: #c4dece; }
+.accuracy-result-icon .weather-icon { width: 24px; height: 24px; }
+.accuracy-result--rain .accuracy-result-icon { color: #acd2ee; }
+.view-accuracy .accuracy-value { margin: 18px 0 3px; font-size: 48px; line-height: 1.1; letter-spacing: -2px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.accuracy-value > span { margin-left: 5px; color: #bfcedb; font-size: 25px; letter-spacing: -.5px; }
+.view-accuracy .accuracy-value-label { color: #c1cfdb; font-size: 13px; margin: 8px 0 14px; line-height: 1.5; }
+.view-accuracy .accuracy-within, .view-accuracy .accuracy-rain-note { min-height: 42px; font-size: 12px; line-height: 1.6; margin: 0; color: #b4c5d3; }
+.accuracy-within strong { color: #c5e2d4; font-size: 16px; font-weight: 500; }
+.view-accuracy .accuracy-evidence { margin: 14px 0 0; padding-top: 13px; border-top: 1px solid #ffffff12; font-size: 11px; line-height: 1.7; color: #9eb5c7; }
+.view-accuracy .accuracy-empty { font-size: 24px; color: #c5d7e4; margin: 18px 0 8px; }
+.accuracy-empty + p { color: #adbecc; font-size: 13px; }
+.view-accuracy .accuracy-local-note { color: #b5c6d5; font-size: 12px; line-height: 1.7; margin: 18px 0 8px; }
+.view-accuracy .accuracy-updated { color: #99afc1; font-size: 11px; margin: 0; }
+.accuracy-learning-note { display: flex; gap: 12px; align-items: flex-start; padding: 18px 0; margin-top: 14px; }
+.accuracy-status-dot { flex: 0 0 7px; height: 7px; background: #abcabf; border-radius: 50%; margin-top: 7px; }
+.view-accuracy .accuracy-learning-note p { margin: 0; font-size: 12px; }
+.accuracy-learning-note strong { display: block; font-weight: 500; color: #d4e2e9; }
+.accuracy-learning-note p > span { display: block; color: #a3b8c8; margin-top: 3px; }
+.view-accuracy .accuracy-technical { border-top: 1px solid #344453; margin-top: 6px; }
+.accuracy-technical > summary { color: #c6d9e7; font-size: 13px; padding: 17px 0; }
+.accuracy-technical-content { min-width: 0; }
+.accuracy-technical-content > .accuracy-card:first-child { margin-top: 8px; }
+@media (max-width: 600px) {
+  .accuracy-intro { margin-top: 5px; margin-bottom: 22px; }
+  .accuracy-simple-controls { gap: 14px; justify-content: space-between; }
+  .accuracy-simple-controls label, .accuracy-period { font-size: 11px; }
+  .accuracy-simple-controls select { font-size: 12px; padding-left: 10px; padding-right: 20px; max-width: 100%; }
+  .accuracy-period button { font-size: 12px; padding: 5px 12px; }
+  .accuracy-overview { grid-template-columns: 1fr; gap: 13px; }
+  .accuracy-result { padding: 19px; }
+  .view-accuracy .accuracy-value { margin-top: 12px; font-size: 44px; }
+  .view-accuracy .accuracy-within, .view-accuracy .accuracy-rain-note { min-height: 0; }
+  .view-accuracy .accuracy-evidence { margin-top: 12px; padding-top: 10px; }
+}

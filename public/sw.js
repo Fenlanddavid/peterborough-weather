@@ -1,5 +1,5 @@
 const CACHE_PREFIX = `pb-weather:${self.registration.scope}:`;
-const CACHE_NAME = `${CACHE_PREFIX}v10`;
+const CACHE_NAME = `${CACHE_PREFIX}v11`;
 const DATA_CACHE = `${CACHE_PREFIX}changing-data`;
 const INDEX_URL = new URL('index.html', self.registration.scope).href;
 const MANIFEST_URL = new URL('manifest.json?v=2', self.registration.scope).href;
