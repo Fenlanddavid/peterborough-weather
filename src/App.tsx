@@ -24,7 +24,11 @@ const NightSky = lazy(() => import('./views/NightSky').then((module) => ({ defau
 const SourceProbe = import.meta.env.DEV ? lazy(() => import('./views/SourceProbe').then(m => ({ default: m.SourceProbe }))) : null;
 
 function App() {
-  const [view, setView] = useState('forecast');
+  const [view, setView] = useState(() => location.hash === '#widgets' ? 'widgets' : 'forecast');
+  const navigate = (next: string) => {
+    setView(next);
+    if (location.hash === '#widgets' || next === 'widgets') history.replaceState(null, '', `${location.pathname}${location.search}${next === 'widgets' ? '#widgets' : ''}`);
+  };
   const now = useLocalNow().getTime();
   const isOverview = ['forecast', 'summary', 'nightsky', 'seasonal', 'widgets'].includes(view);
   const { runs, loading, progress, lastUpdated, generatedAt, error, refresh, context, sourceNotes } = useWeatherData(view === 'trends');
@@ -33,7 +37,7 @@ function App() {
   return (
     <div className={`app ${isOverview ? 'app--home' : ''} ${view === 'nightsky' ? 'app--nightsky' : view === 'seasonal' ? 'app--seasonal' : ''}`}>
       {isOverview ? <header className="home-header">
-        <a className="home-brand" href="#" aria-label="Peterborough Weather home" onClick={(event) => { event.preventDefault(); setView('forecast'); }}>
+        <a className="home-brand" href="#" aria-label="Peterborough Weather home" onClick={(event) => { event.preventDefault(); navigate('forecast'); }}>
           <span className="brand-mark"><WeatherIcon name="sun" /></span>
           <span>Peterborough<span className="brand-subtitle">WEATHER & OUTLOOK</span></span>
         </a>
@@ -55,7 +59,7 @@ function App() {
       <LoadingBar progress={progress} />
 
 
-      <Nav active={view} onNavigate={setView} />
+      <Nav active={view} onNavigate={navigate} />
       <InstallApp />
 
       <main className="app-main">
@@ -74,6 +78,7 @@ function App() {
 
       <footer className="app-footer">
         {view === 'forecast' && <span className="footer-local"><WeatherIcon name="pin" />Made for a little corner of Cambridgeshire.</span>}
+        {view === 'forecast' && <a className="widgets-footer-link" href="#widgets" onClick={e => { e.preventDefault(); navigate('widgets'); }}>Home-screen widgets</a>}
         <span>
           Data from{' '}
           <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">

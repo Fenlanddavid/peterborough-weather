@@ -258,6 +258,7 @@ body:has(.app--home) {
 /* Regime badge on home view */
 .app--home .rain-window-button { border: 0; background: none; color: #b8d9f0; cursor: pointer; text-decoration: underline; font: inherit; min-height: 44px; padding: 8px 0; }
 .app--home .hourly-navigation { display: flex; gap: 8px; flex-wrap: wrap; margin: -6px 0 18px; }
+.app--home .widgets-footer-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; color: #bbdccc; }
 .app--home .hourly-navigation button { font: inherit; font-size: 12px; min-height: 44px; padding: 7px 10px; border: 1px solid var(--home-line); border-radius: 7px; background: #ffffff05; color: #c3d9ea; cursor: pointer; }
 .app--home .rain-windows { border-top: 1px solid var(--home-line); margin-top: 16px; padding-top: 6px; font-size: 13px; }
 .app--home .rain-windows summary, .app--home .forecast-uncertainty summary { cursor: pointer; min-height: 44px; padding: 12px 0; }

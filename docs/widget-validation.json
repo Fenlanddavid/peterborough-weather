@@ -1,0 +1,44 @@
+{
+  "checkedAt": "2026-11-29T20:21:11.672155+00:00",
+  "android": {
+    "buildAndLint": "passed",
+    "signatureVerification": "passed",
+    "workflowRun": "https://github.com/Fenlanddavid/peterborough-weather/actions/runs/46305642129",
+    "download": "https://github.com/Fenlanddavid/peterborough-weather/releases/download/widgets-v1.0.0/peterborough-weather.apk",
+    "bytes": 1669648,
+    "sha256": "ff17d9abd73a8c7c5cae039dada5b6ed5e36b67c43e0e503f371b0eedaef24a8",
+    "publishedChecksumMatched": true,
+    "physicalDeviceTested": false
+  },
+  "iPhone": {
+    "host": "Scriptable",
+    "apiContractTests": [
+      "small",
+      "medium",
+      "large",
+      "offline cache",
+      "expiry",
+      "missing data"
+    ],
+    "passed": true,
+    "physicalDeviceTested": false
+  },
+  "web": {
+    "sizes": [
+      320,
+      390,
+      1280
+    ],
+    "midnightAnd01Visible": true,
+    "accuracyAndWidgetSetup": true,
+    "freshSharedModelRequests": 0,
+    "liveModelRequests": 0
+  },
+  "forecastFeed": {
+    "url": "https://fenlanddavid.github.io/peterborough-weather/data/forecast/widget.json",
+    "verifiedPublished": true,
+    "hours": 48,
+    "days": 7,
+    "expiryHours": 6
+  }
+}

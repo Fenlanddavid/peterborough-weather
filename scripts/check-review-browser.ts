@@ -64,6 +64,7 @@ try {
     await page.getByRole('button', { name: 'Copy widget script', exact: true }).click();
     await page.waitForFunction(() => document.body.innerText.includes('Script copied') || !!document.querySelector('.widget-script-fallback textarea'));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await page.locator('.widget-preview-age').evaluate(e => e.getBoundingClientRect().bottom < e.parentElement!.getBoundingClientRect().bottom), 'the small preview keeps the source timestamp visible');
     await page.screenshot({ path: `/tmp/weather-widgets-${width}.png`, fullPage: true });
     assert.deepEqual(errors, []);
     results.push({ width, tomorrowHours, midnight: true, rainWindows: true, uncertainty: true, accuracy: true, widgets: true, providerRequests: providerRequests.length, pageErrors: errors });
