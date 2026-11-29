@@ -21,6 +21,30 @@ try {
     await page.clock.install({ time: new Date(product.generatedAt + 60000) });
     await page.goto(base, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Refresh forecast', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Current hour', exact: true }).waitFor();
+    // Every selected calendar day opens at local 09:00, with its overnight hours retained.
+    for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
+      await page.locator('.day-card').nth(dayIndex).click();
+      await page.waitForFunction(() => {
+        const strip = document.querySelector('.hourly-scroll')!;
+        const morning = strip.querySelector('[data-local-time="09:00"]');
+        return !!morning && Math.abs(morning.getBoundingClientRect().left - strip.getBoundingClientRect().left) < 1;
+      });
+      const morningPosition = await page.locator('.hourly-scroll').evaluate(e => e.scrollLeft);
+      assert.ok(morningPosition > 0, 'overnight hours remain to the left of 09:00');
+      assert.match(await page.locator('.hourly-time').first().innerText(), /^00:00/);
+      assert.match(await page.locator('.hourly-time').last().innerText(), /^23:00/);
+      await page.getByRole('button', { name: 'Earlier hours', exact: true }).click();
+      await page.waitForFunction(start => document.querySelector('.hourly-scroll')!.scrollLeft < start - 5, morningPosition);
+      const earlierPosition = await page.locator('.hourly-scroll').evaluate(e => e.scrollLeft);
+      await page.clock.fastForward(60_000);
+      assert.ok((await page.locator('.hourly-scroll').evaluate(e => e.scrollLeft)) < morningPosition, 'clock updates preserve manual browsing');
+      await page.getByRole('button', { name: 'Later hours', exact: true }).click();
+      await page.waitForFunction(start => document.querySelector('.hourly-scroll')!.scrollLeft > start + 5, earlierPosition);
+      // Re-selecting the same card also returns to 09:00.
+      await page.locator('.day-card').nth(dayIndex).click();
+      await page.waitForFunction(start => Math.abs(document.querySelector('.hourly-scroll')!.scrollLeft - start) < 1, morningPosition);
+    }
     await page.locator('.day-card').nth(1).click();
     const hours = page.locator('.hourly-item');
     const tomorrowHours = await hours.count();
@@ -67,7 +91,7 @@ try {
     assert.ok(await page.locator('.widget-preview-age').evaluate(e => e.getBoundingClientRect().bottom < e.parentElement!.getBoundingClientRect().bottom), 'the small preview keeps the source timestamp visible');
     await page.screenshot({ path: `/tmp/weather-widgets-${width}.png`, fullPage: true });
     assert.deepEqual(errors, []);
-    results.push({ width, tomorrowHours, midnight: true, rainWindows: true, uncertainty: true, accuracy: true, widgets: true, providerRequests: providerRequests.length, pageErrors: errors });
+    results.push({ width, tomorrowHours, selectedDaysOpenAt09: 7, earlierAndLaterScrolling: true, repeatedSelectionResetsTo09: true, clockPreservesManualScroll: true, midnight: true, rainWindows: true, uncertainty: true, accuracy: true, widgets: true, providerRequests: providerRequests.length, pageErrors: errors });
     await context.close();
   }
   await writeFile(new URL('../docs/review-browser-smoke.json', import.meta.url), JSON.stringify(results, null, 2) + '\n');

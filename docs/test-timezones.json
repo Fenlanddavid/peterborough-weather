@@ -1,11 +1,11 @@
 {
-  "recordedAt": "2026-11-29T20:08:53.421Z",
+  "recordedAt": "2026-11-29T21:14:06.602Z",
   "results": [
     {
       "timezone": "UTC",
       "files": 24,
       "exitCode": 0,
-      "milliseconds": 3851,
+      "milliseconds": 3876,
       "passedFiles": 24,
       "failedFiles": 0
     },
@@ -13,7 +13,7 @@
       "timezone": "Europe/London",
       "files": 24,
       "exitCode": 0,
-      "milliseconds": 3937,
+      "milliseconds": 3931,
       "passedFiles": 24,
       "failedFiles": 0
     }

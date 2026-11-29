@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CachedRun } from '../types';
 import type { EnsembleIndex } from '../forecast/events';
 import type { ForecastContext } from '../forecast/signals';
@@ -9,7 +9,7 @@ import { eventPercent } from '../data/contracts';
 import { buildForecastSignals } from '../forecast/signals';
 import { buildForecastBriefing } from '../metrics/forecastSummary';
 import { buildHourlySlot } from '../metrics/hourlySlot';
-import { getHourlyForecastTimes, getLocalDate, useLocalNow } from '../hooks/useLocalTime';
+import { getHourlyForecastTimes, getLocalDate, getLocalDayHours, useLocalNow } from '../hooks/useLocalTime';
 import { HOUR, localTime } from '../data/contracts';
 import { SkyIllustration, WeatherIcon } from '../components/WeatherIcon';
 import { MonthlyOutlook } from '../components/MonthlyOutlook';
@@ -19,6 +19,7 @@ interface Props { runs: CachedRun[]; loading: boolean; hasError: boolean; lastUp
 const number = (v: number | null) => v === null ? '—' : Math.round(v);
 export function Forecast({ runs, lastUpdated = null, ensembles, context, sourceNotes = [] }: Props) {
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [daySelections, setDaySelections] = useState(0);
   const now = useLocalNow();
   const hour = Math.floor(now.getTime() / HOUR) * HOUR;
   const signals = useMemo(() => buildForecastSignals(runs, hour, context), [runs, hour, context]);
@@ -26,7 +27,16 @@ export function Forecast({ runs, lastUpdated = null, ensembles, context, sourceN
   const day = briefing.days[selectedIndex];
   const hourlyScroll = useRef<HTMLDivElement>(null);
   const rainDetails = useRef<HTMLDetailsElement>(null);
-  const hourly = useMemo(() => getHourlyForecastTimes(day.date, now).map(time => buildHourlySlot(signals, time, ensembles)), [day.date, now, signals, ensembles]);
+  const hourly = useMemo(() => (daySelections > 0 ? getLocalDayHours(day.date) : getHourlyForecastTimes(day.date, now)).map(time => buildHourlySlot(signals, time, ensembles)), [day.date, daySelections, now, signals, ensembles]);
+  useLayoutEffect(() => {
+    if (!daySelections) return;
+    const scroll = hourlyScroll.current;
+    const morning = scroll?.querySelector<HTMLElement>('[data-local-time="09:00"]');
+    if (scroll && morning) scroll.scrollTo({
+      left: morning.getBoundingClientRect().left - scroll.getBoundingClientRect().left + scroll.scrollLeft,
+      behavior: 'instant',
+    });
+  }, [day.date, daySelections]);
   const rainWindows = [...new Map(hourly.map(h => [`${h.rainWindow.start}:${h.rainWindow.end}`, h.rainWindow])).values()];
   const showRainWindow = (start: number) => {
     if (rainDetails.current) rainDetails.current.open = true;
@@ -52,13 +62,13 @@ export function Forecast({ runs, lastUpdated = null, ensembles, context, sourceN
     <MonthlyOutlook today={getLocalDate(now)} refreshKey={lastUpdated} /><RegimeBadge />
     <section className="weekly-section"><div className="section-heading"><h2>The next 7 days</h2><span><span className="desktop-hint">Select a day to explore</span><span className="mobile-hint">Swipe &amp; select</span> <WeatherIcon name="arrow" /></span></div><div className="day-cards">{briefing.days.map((d, i) => {
       const c = d.condition;
-      return <button type="button" className={`day-card ${i === selectedIndex ? 'day-card--selected' : ''}`} key={d.date} aria-pressed={i === selectedIndex} onClick={() => { setSelectedIndex(i); hourlyScroll.current?.scrollTo(0, 0); }}><span className="day-name">{d.label}</span><span className="day-date">{d.date}</span><WeatherIcon name={c.icon ?? 'calendar'} /><span className="day-card-condition">{c.label}</span><span className="day-card-temps"><strong>{number(d.high)}°</strong><span>{number(d.low)}°</span></span><span className="day-card-rain"><WeatherIcon name="drop" />{formatPrecipitation(d.rainMm)}</span><span className="day-card-wind"><WeatherIcon name="wind" />{number(d.windMph)} mph</span></button>;
+      return <button type="button" className={`day-card ${i === selectedIndex ? 'day-card--selected' : ''}`} key={d.date} aria-pressed={i === selectedIndex} onClick={() => { setSelectedIndex(i); setDaySelections(count => count + 1); }}><span className="day-name">{d.label}</span><span className="day-date">{d.date}</span><WeatherIcon name={c.icon ?? 'calendar'} /><span className="day-card-condition">{c.label}</span><span className="day-card-temps"><strong>{number(d.high)}°</strong><span>{number(d.low)}°</span></span><span className="day-card-rain"><WeatherIcon name="drop" />{formatPrecipitation(d.rainMm)}</span><span className="day-card-wind"><WeatherIcon name="wind" />{number(d.windMph)} mph</span></button>;
     })}</div></section>
     <section className="hourly-section">
       <div className="section-heading"><div><p className="eyebrow">A closer look</p><h2>{day.label}, hour by hour</h2></div><span>Local time · °C</span></div>
-      <div className="hourly-navigation"><button type="button" onClick={() => hourlyScroll.current?.scrollTo({ left: 0, behavior: 'smooth' })}>{selectedIndex === 0 ? 'Current hour' : 'Midnight'}</button><button type="button" onClick={() => hourlyScroll.current?.scrollBy({ left: -(hourlyScroll.current?.clientWidth ?? 300) * .8, behavior: 'smooth' })}>Earlier hours</button><button type="button" onClick={() => hourlyScroll.current?.scrollBy({ left: (hourlyScroll.current?.clientWidth ?? 300) * .8, behavior: 'smooth' })}>Later hours</button></div>
+      <div className="hourly-navigation"><button type="button" onClick={() => hourlyScroll.current?.scrollTo({ left: 0, behavior: 'smooth' })}>{daySelections ? 'Midnight' : 'Current hour'}</button><button type="button" onClick={() => hourlyScroll.current?.scrollBy({ left: -(hourlyScroll.current?.clientWidth ?? 300) * .8, behavior: 'smooth' })}>Earlier hours</button><button type="button" onClick={() => hourlyScroll.current?.scrollBy({ left: (hourlyScroll.current?.clientWidth ?? 300) * .8, behavior: 'smooth' })}>Later hours</button></div>
       <div className="hourly-scroll" ref={hourlyScroll} tabIndex={0} role="region" aria-label="Hourly forecast; scroll horizontally for more hours"><div className="hourly-grid">
-        {hourly.map(h => <div className="hourly-item" key={h.start} role="group" aria-label={h.accessible.interval}>
+        {hourly.map(h => <div className="hourly-item" key={h.start} data-local-time={h.display.time.slice(0, 5)} role="group" aria-label={h.accessible.interval}>
           <span className="hourly-time">{h.display.time}</span>
           <span className={`hourly-condition hourly-condition--${h.condition.icon ?? 'unknown'}`} role="img" aria-label={h.condition.description ?? h.condition.label} title={h.condition.label}>{h.condition.icon ? <WeatherIcon name={h.condition.icon} /> : <span>—</span>}</span>
           <strong><span aria-hidden="true">{h.display.temperature}</span><span className="hourly-sr-only">{h.accessible.temperature}</span></strong>

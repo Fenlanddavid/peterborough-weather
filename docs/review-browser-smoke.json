@@ -2,6 +2,10 @@
   {
     "width": 390,
     "tomorrowHours": 24,
+    "selectedDaysOpenAt09": 7,
+    "earlierAndLaterScrolling": true,
+    "repeatedSelectionResetsTo09": true,
+    "clockPreservesManualScroll": true,
     "midnight": true,
     "rainWindows": true,
     "uncertainty": true,
@@ -13,6 +17,10 @@
   {
     "width": 320,
     "tomorrowHours": 24,
+    "selectedDaysOpenAt09": 7,
+    "earlierAndLaterScrolling": true,
+    "repeatedSelectionResetsTo09": true,
+    "clockPreservesManualScroll": true,
     "midnight": true,
     "rainWindows": true,
     "uncertainty": true,
@@ -24,6 +32,10 @@
   {
     "width": 1280,
     "tomorrowHours": 24,
+    "selectedDaysOpenAt09": 7,
+    "earlierAndLaterScrolling": true,
+    "repeatedSelectionResetsTo09": true,
+    "clockPreservesManualScroll": true,
     "midnight": true,
     "rainWindows": true,
     "uncertainty": true,
