@@ -1,20 +1,42 @@
 name: Build and publish weather site
 
+run-name: ${{ inputs.forecast_clock && 'Timed forecast collection' || github.event.head_commit.message || 'Build and publish weather site' }}
+
 on:
   push:
     branches: [main]
   schedule:
-    # Two trigger opportunities; the collector's 45-minute gate avoids duplicate
-    # heavy work. GitHub schedules are still best effort, never an hourly SLA.
+    # Recover the hosted timer if a run was cancelled or a dispatch failed.
     - cron: '17,47 * * * *'
   workflow_dispatch:
+    inputs:
+      forecast_clock:
+        type: boolean
+        default: false
+        description: Collect the forecast and queue the next timed collection
 
 permissions:
   contents: read
 
 jobs:
+  recover-clock:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Restart timed collection if it stopped
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs=$(gh run list -R "$GITHUB_REPOSITORY" --workflow site.yml --branch main --event workflow_dispatch --limit 50 --json displayTitle,status)
+          if ! jq -e 'any(.[]; .displayTitle == "Timed forecast collection" and .status != "completed")' <<< "$runs" >/dev/null; then
+            gh workflow run site.yml -R "$GITHUB_REPOSITORY" --ref main -f forecast_clock=true
+          fi
+
   collect:
-    if: github.event_name != 'push'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
@@ -71,7 +93,7 @@ jobs:
 
   publish:
     needs: collect
-    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.collect.outputs.changed == 'true') }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -109,3 +131,27 @@ jobs:
         id: deployment_retry
         if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
+
+  next-collection:
+    needs: collect
+    if: ${{ !cancelled() && inputs.forecast_clock && github.ref == 'refs/heads/main' }}
+    concurrency:
+      group: next-timed-forecast
+      cancel-in-progress: false
+    environment:
+      name: forecast-refresh-delay
+      deployment: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Launch the next forecast collection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Fail closed if the repository environment loses its wait timer.
+          created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          (( $(date +%s) - $(date -d "$created" +%s) >= 45 * 60 ))
+          gh workflow run site.yml -R "$GITHUB_REPOSITORY" --ref main -f forecast_clock=true
