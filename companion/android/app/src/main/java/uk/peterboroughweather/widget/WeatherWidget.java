@@ -23,10 +23,11 @@ public final class WeatherWidget extends AppWidgetProvider {
     @Override public void onUpdate(Context c, AppWidgetManager manager, int[] ids) { renderAll(c); WidgetJobService.schedule(c, true); }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle options) { renderAll(c); }
     @Override public void onEnabled(Context c) { WidgetJobService.schedule(c, true); }
-    @Override public void onDisabled(Context c) { JobScheduler jobs = c.getSystemService(JobScheduler.class); jobs.cancel(100); jobs.cancel(101); }
+    @Override public void onDisabled(Context c) { JobScheduler jobs = c.getSystemService(JobScheduler.class); jobs.cancel(100); jobs.cancel(101); jobs.cancel(WidgetJobService.MANUAL); }
     @Override public void onReceive(Context c, Intent intent) {
         super.onReceive(c, intent);
-        if (REFRESH.equals(intent.getAction()) || Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) { renderAll(c); WidgetJobService.schedule(c, true); }
+        if (REFRESH.equals(intent.getAction())) WidgetJobService.refreshNow(c);
+        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) { renderAll(c); WidgetJobService.schedule(c, true); }
     }
     static void renderAll(Context c) {
         AppWidgetManager manager = AppWidgetManager.getInstance(c);

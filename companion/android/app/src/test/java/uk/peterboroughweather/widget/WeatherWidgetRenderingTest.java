@@ -4,6 +4,9 @@ import static org.junit.Assert.*;
 import static org.robolectric.util.ReflectionHelpers.ClassParameter.from;
 
 import android.appwidget.AppWidgetManager;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.Intent;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -98,6 +101,22 @@ public class WeatherWidgetRenderingTest {
         try (FileOutputStream output = new FileOutputStream(new File(directory, name + ".png"))) {
             assertTrue(rendered.compress(Bitmap.CompressFormat.PNG, 100, output));
         }
+    }
+
+    @Test public void refreshBroadcastRequestsAnExpeditedCheck() {
+        new WeatherWidget().onReceive(context, new Intent(WeatherWidget.REFRESH));
+        JobInfo job = context.getSystemService(JobScheduler.class).getPendingJob(WidgetJobService.MANUAL);
+        assertNotNull(job);
+        assertTrue(job.isExpedited());
+        assertEquals("Checking Peterborough forecast…", org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
+    }
+
+    @Test @Config(sdk = 30)
+    public void refreshBroadcastOnOlderAndroidRequestsAnImmediateDeadline() {
+        new WeatherWidget().onReceive(context, new Intent(WeatherWidget.REFRESH));
+        JobInfo job = context.getSystemService(JobScheduler.class).getPendingJob(WidgetJobService.MANUAL);
+        assertNotNull(job);
+        assertEquals(0L, job.getMaxExecutionDelayMillis());
     }
 
     @Test public void pixelUsesEachExactSizeInsteadOfCombiningMinimumBounds() throws Exception {

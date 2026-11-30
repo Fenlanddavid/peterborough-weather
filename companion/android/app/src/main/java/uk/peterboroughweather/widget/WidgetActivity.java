@@ -36,7 +36,7 @@ public final class WidgetActivity extends Activity {
             else Toast.makeText(this, "Long-press your home screen, choose Widgets, then Peterborough Weather.", Toast.LENGTH_LONG).show();
         });
         addButton(column, "Open full forecast", () -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WeatherData.HOME))));
-        addButton(column, "Refresh preview", () -> WidgetJobService.schedule(this, true));
+        addButton(column, "Refresh preview", () -> WidgetJobService.refreshNow(this));
         TextView help = new TextView(this); help.setText("Resize the widget for a compact or wide layout. Tap its forecast to open the full app, or its refresh icon to check for new data.\n\nForecasts refresh in the background when Android allows it. The widget keeps its last forecast offline and shows the original update time; overdue data is never presented as current.\n\nUses the published Peterborough forecast. No account, location permission or analytics."); help.setTextSize(14); help.setTextColor(Color.rgb(177, 201, 217)); help.setPadding(0, dp(22), 0, 0); column.addView(help);
         WidgetJobService.schedule(this, true);
     }

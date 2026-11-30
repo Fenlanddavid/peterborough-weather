@@ -81,7 +81,7 @@ export function useWeatherData(includeHistory = false) {
       const readyRuns = await getAllCachedRuns();
       setState(s => ({ ...s, runs: readyRuns, context, generatedAt, sourceNotes: notes }));
 
-      let reachedServer = generatedAt !== null && generatedAt <= Date.now() && Date.now() - generatedAt < 2 * HOUR;
+      let reachedServer = generatedAt !== null && generatedAt <= Date.now() && Date.now() - generatedAt < HOUR;
       const onLatest = async (updates: ForecastContext['updates'], operational?: ForecastContext['operational']) => {
         if (operational) context.operational = operational;
         context.updates = { ...context.updates, ...updates };
@@ -155,18 +155,14 @@ export function useWeatherData(includeHistory = false) {
       if (document.hidden) return;
       if (lastChecked.current === null || Date.now() - lastChecked.current > AUTO_REFRESH_MS) loadData();
     };
-    let timer: ReturnType<typeof setTimeout>;
-    const schedule = () => {
-      clearTimeout(timer);
-      if (document.hidden) return;
-      const updates = Object.values(contextRef.current.updates ?? {});
-      const due = updates.length ? Math.min(...updates.map(u => u.availableAt + u.cadence + 10 * 60_000)) : Date.now() + AUTO_REFRESH_MS;
-      timer = setTimeout(() => { onVisible(); schedule(); }, Math.max(AUTO_REFRESH_MS, due - Date.now()));
+    const timer = window.setInterval(loadData, AUTO_REFRESH_MS);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
     };
-    const visible = () => { onVisible(); schedule(); };
-    document.addEventListener('visibilitychange', visible);
-    schedule();
-    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', visible); };
   }, [loadData]);
 
   return { ...state, refresh: loadData };

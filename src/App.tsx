@@ -75,7 +75,7 @@ function App() {
       <InstallApp />
 
       <main className="app-main">
-        {generatedAt !== null && now - generatedAt > 2 * 3600_000 && <p className="forecast-status" role="status">Shared forecast collected {timeAgo(generatedAt)}. Latest model checks and cached source ages are shown in forecast details.</p>}
+        {generatedAt !== null && now - generatedAt >= 3600_000 && <p className="forecast-status" role="status">Shared forecast collected {timeAgo(generatedAt)}. Latest model checks and cached source ages are shown in forecast details.</p>}
         {error && <p className="error-banner" role="status">Forecast refresh failed: {error}. Saved forecasts remain available.</p>}
         {view === 'forecast' && <Forecast runs={runs} loading={loading} hasError={!!error} lastUpdated={lastUpdated} sourceNotes={sourceNotes} ensembles={ensembles.index} context={context} />}
         {view === 'summary' && <Summary runs={runs} loading={loading} hasError={!!error} ensembles={ensembles.index} context={context} />}
