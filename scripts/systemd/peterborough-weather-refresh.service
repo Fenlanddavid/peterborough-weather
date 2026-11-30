@@ -1,7 +1,0 @@
-[Unit]
-Description=Check the published Peterborough forecast and trigger an overdue collection
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/env bash %h/peterborough-weather/scripts/check-hourly-feed.sh
-TimeoutStartSec=90
