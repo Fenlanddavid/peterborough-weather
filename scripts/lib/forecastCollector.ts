@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { DETERMINISTIC_MODELS, LOCATION, RUN_LOOKBACK_HOURS } from '../../src/config/models.ts';
 import { finite, HOUR, utc } from '../../src/data/contracts.ts';
-import { parseModelUpdate, boundedRunCandidates, metadataUrl } from '../../src/api/modelUpdates.ts';
+import { parseModelUpdate, boundedRunCandidates, metadataUrl, PUBLICATION_BUFFER } from '../../src/api/modelUpdates.ts';
 import { BASE_VARIABLES, getRunTasks, makeRunKey } from '../../src/api/runSchedule.ts';
 import { HttpError } from '../../src/data/scheduler.ts';
 import { buildAccuracy, learningProgress } from '../../src/verification/accuracy.ts';
@@ -17,7 +17,7 @@ import type { CachedRun } from '../../src/types.ts';
 import { buildForecastSignals } from '../../src/forecast/signals.ts';
 import type { ForecastContext } from '../../src/forecast/signals.ts';
 import { buildEnsembleIndex, PRECIP_3H } from '../../src/forecast/events.ts';
-import { ENSEMBLE_MODELS, parseEnsemble } from '../../src/forecast/ensembles.ts';
+import { ENSEMBLE_MODELS, ensembleIsRecent, ensembleMetadataUrl, parseEnsemble } from '../../src/forecast/ensembles.ts';
 import type { EnsembleSnapshot } from '../../src/forecast/ensembles.ts';
 import { DEFAULT_VERSION, MODEL_VERSION, familyMean, policyRule, validatePolicy } from '../../src/forecast/policy.ts';
 import { validateMetOffice, distanceKm, DIAGNOSTIC_THRESHOLDS } from '../../src/forecast/metOffice.ts';
@@ -92,18 +92,25 @@ export async function collectRain(store: CollectorStore, now: number, failures: 
   }
   return { gauge, observations: gaugeObservations(gauge, readings, now) };
 }
-async function collectSite(site: SiteConfig, previous: SavedSite | undefined, updates: ModelUpdates, now: number, failures: string[], fetchJson: ReturnType<typeof budgetedCollectorJson>): Promise<SavedSite> {
+type EnsembleUpdates = Record<string, NonNullable<EnsembleSnapshot['providerUpdate']>>;
+async function collectSite(site: SiteConfig, previous: SavedSite | undefined, updates: ModelUpdates, ensembleUpdates: EnsembleUpdates, now: number, failures: string[], fetchJson: ReturnType<typeof budgetedCollectorJson>): Promise<SavedSite> {
   const records = new Map((previous?.runs ?? []).filter(r => utc(r.runTime) >= now - (site.id === 'peterborough' ? RUN_LOOKBACK_HOURS * HOUR : 2 * DAY)).map(r => [r.key, r]));
   const comparisonAttempts = Object.fromEntries(Object.entries(previous?.comparisonAttempts ?? {}).filter(([key, time]) => finite(time) && utc(key.split('__')[1]) >= now - RUN_LOOKBACK_HOURS * HOUR));
   for (const model of DETERMINISTIC_MODELS) {
-    for (const runTime of boundedRunCandidates(model.id, updates[model.id], now)) {
+    const update = updates[model.id];
+    for (const runTime of boundedRunCandidates(model.id, update, now)) {
       const saved = [...records.values()].filter(r => r.modelId === model.id && r.runTime === runTime);
-      if (saved.length && now - Math.max(...saved.map(r => r.fetchedAt)) < HOUR) break;
+      const lastFetch = saved.length ? Math.max(...saved.map(r => r.fetchedAt)) : 0;
+      const settled = saved.length > 0 && (
+        now - lastFetch < HOUR ||
+        update !== undefined && (utc(runTime) < update.initialisedAt || utc(runTime) === update.initialisedAt && lastFetch >= update.availableAt + PUBLICATION_BUFFER)
+      );
+      if (settled) break;
       try {
         let raw;
         try { raw = await fetchJson(runUrl(model.id, runTime, FORECAST_VARIABLES, site)); }
         catch (error) { if (!(error instanceof HttpError) || error.status !== 400) throw error; raw = await fetchJson(runUrl(model.id, runTime, BASE_VARIABLES, site)); }
-        const next = parseRun(raw, model.id, runTime, FORECAST_VARIABLES, now, updates[model.id]);
+        const next = parseRun(raw, model.id, runTime, FORECAST_VARIABLES, now, update);
         if (!next.length) continue;
         next.forEach(r => records.set(r.key, r)); break;
       } catch (error) { failures.push(`${site.id}/${model.id}/${runTime}: ${String(error)}`); }
@@ -121,14 +128,23 @@ async function collectSite(site: SiteConfig, previous: SavedSite | undefined, up
   }
   let operational = previous?.operational;
   const ukvUpdate = updates.ukmo_uk_deterministic_2km;
-  if (ukvUpdate && now >= ukvUpdate.availableAt + 10 * 60_000) {
-    try { operational = await parseOperational(await fetchJson(operationalUrl(site)), ukvUpdate, operational, now, site); }
-    catch (error) { failures.push(`${site.id} latest UKV: ${String(error)}`); }
+  if (ukvUpdate && now >= ukvUpdate.availableAt + PUBLICATION_BUFFER) {
+    const unchanged = operational?.metadata.initialisedAt === ukvUpdate.initialisedAt && now - operational.checkedAt < 90 * 60_000;
+    if (!unchanged) {
+      try { operational = await parseOperational(await fetchJson(operationalUrl(site)), ukvUpdate, operational, now, site); }
+      catch (error) { failures.push(`${site.id} latest UKV: ${String(error)}`); }
+    }
   }
   const ensembles: EnsembleSnapshot[] = [];
   for (const model of ENSEMBLE_MODELS) {
     const saved = previous?.ensembles.find(s => s.modelId === model.id);
-    if (saved && now - saved.fetchedAt < 6 * HOUR) { ensembles.push(saved); continue; }
+    const update = ensembleUpdates[model.id];
+    const settled = saved !== undefined && (
+      update !== undefined
+        ? saved.providerUpdate?.initialisedAt === update.initialisedAt && saved.fetchedAt >= update.availableAt + PUBLICATION_BUFFER
+        : now - saved.fetchedAt < 3 * HOUR && ensembleIsRecent(saved, now)
+    );
+    if (settled) { ensembles.push(saved); continue; }
     try {
       const params = new URLSearchParams({ latitude: String(site.latitude), longitude: String(site.longitude), models: model.id, hourly: 'temperature_2m,precipitation,wind_gusts_10m,cloud_cover,snowfall', forecast_days: '7', timezone: 'GMT', wind_speed_unit: 'ms', temperature_unit: 'celsius', precipitation_unit: 'mm' });
       const parsed = parseEnsemble(await fetchJson(`https://ensemble-api.open-meteo.com/v1/ensemble?${params}`), model.id, now);
@@ -136,7 +152,7 @@ async function collectSite(site: SiteConfig, previous: SavedSite | undefined, up
       // content, not reset by a successful fetch of the same forecast.
       const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(parsed.members)));
       const identity = Buffer.from(hash).toString('hex');
-      ensembles.push({ ...parsed, identity, firstSeenAt: saved?.identity === identity ? saved.firstSeenAt ?? saved.fetchedAt : now });
+      ensembles.push({ ...parsed, identity, firstSeenAt: saved?.identity === identity ? saved.firstSeenAt ?? saved.fetchedAt : now, ...(update ? { providerUpdate: update } : {}) });
     } catch (error) { failures.push(`${site.id}/${model.id} ensemble: ${String(error)}`); if (saved) ensembles.push(saved); }
   }
   const newest = new Map<string, string[]>();
@@ -213,10 +229,20 @@ export async function collectForecastUpgrade(root: URL, apiKey: string | undefin
     try { updates[model.id] = parseModelUpdate(await fetchJson(metadataUrl(model.id)), now); }
     catch (error) { failures.push(`${model.id} publication metadata: ${String(error)}`); }
   }
+  const ensembleUpdates: EnsembleUpdates = {};
+  for (const model of ENSEMBLE_MODELS) {
+    try {
+      const meta = await fetchJson(ensembleMetadataUrl(model.id));
+      if (!finite(meta.last_run_initialisation_time) || !finite(meta.last_run_availability_time) || !finite(meta.temporal_resolution_seconds)) throw new RangeError('Invalid ensemble metadata');
+      const parsed = { initialisedAt: meta.last_run_initialisation_time * 1000, availableAt: meta.last_run_availability_time * 1000, temporalResolutionSeconds: meta.temporal_resolution_seconds };
+      if (parsed.initialisedAt > now || parsed.availableAt < parsed.initialisedAt || parsed.availableAt > now + PUBLICATION_BUFFER) throw new RangeError('Unsupported ensemble metadata');
+      ensembleUpdates[model.id] = parsed;
+    } catch (error) { failures.push(`${model.id} ensemble metadata: ${String(error)}`); }
+  }
   const context: ForecastContext = { updates, policy: derivePeterboroughPolicy(state.active) };
   try { context.metOffice = validateMetOffice(await store.read('forecast/metoffice.json', null)); } catch { /* optional feed */ }
   const collected: SavedSite[] = [];
-  for (const site of sites) collected.push(await collectSite(site, previous.sites.find(s => s.location.id === site.id), updates, now, failures, fetchJson));
+  for (const site of sites) collected.push(await collectSite(site, previous.sites.find(s => s.location.id === site.id), updates, ensembleUpdates, now, failures, fetchJson));
   const cases = collected.flatMap(site => generateCases(site, context, state, now));
   if (!cases.length) throw new Error('No forecast cases; previous forecast/learning publications retained');
   const generation: Generation = { schema: 1, generatedAt: now, modelVersion: MODEL_VERSION, policyVersion: state.active?.version ?? DEFAULT_VERSION, context, sites: collected, cases, candidateRules: state.candidates.filter(c => c.state === 'pending') };

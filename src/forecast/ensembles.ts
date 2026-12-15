@@ -11,6 +11,12 @@ export const ENSEMBLE_MODELS: { id: string; label: string; family: Family; expec
   { id: 'gfs025', label: 'GEFS', family: 'NOAA', expected: 31, nativeHours: 3 },
   { id: 'ukmo_global_ensemble_20km', label: 'MOGREPS-G', family: 'UKMO', expected: 18, nativeHours: 1 },
 ];
+export const ENSEMBLE_METADATA_IDS: Record<string, string> = {
+  ecmwf_ifs025: 'ecmwf_ifs025_ensemble',
+  gfs025: 'ncep_gefs025',
+  ukmo_global_ensemble_20km: 'ukmo_global_ensemble_20km',
+};
+export const ensembleMetadataUrl = (modelId: string) => `https://api.open-meteo.com/data/${ENSEMBLE_METADATA_IDS[modelId]}/static/meta.json`;
 export type EnsembleVariable = typeof ENSEMBLE_VARIABLES[number];
 export interface EnsembleSnapshot extends Provenance {
   identity: string; // content hash when genuine model issue metadata is unavailable
@@ -111,10 +117,9 @@ export async function fetchEnsemble(modelId: string, force = false, signal?: Abo
       }
     }
     if (!force && saved && Date.now() - saved.current.fetchedAt < 3 * HOUR && ensembleIsRecent(saved.current)) return saved;
-    const metadataId = ({ ecmwf_ifs025: 'ecmwf_ifs025_ensemble', gfs025: 'ncep_gefs025', ukmo_global_ensemble_20km: 'ukmo_global_ensemble_20km' } as Record<string, string>)[modelId];
     let providerUpdate: EnsembleSnapshot['providerUpdate'];
     try {
-      const meta = await (await scheduledFetch(`https://api.open-meteo.com/data/${metadataId}/static/meta.json`, { signal })).json();
+      const meta = await (await scheduledFetch(ensembleMetadataUrl(modelId), { signal })).json();
       if (!finite(meta.last_run_initialisation_time) || !finite(meta.last_run_availability_time) || !finite(meta.temporal_resolution_seconds)) throw new RangeError('Invalid model metadata');
       providerUpdate = { initialisedAt: meta.last_run_initialisation_time * 1000, availableAt: meta.last_run_availability_time * 1000, temporalResolutionSeconds: meta.temporal_resolution_seconds };
       if (saved?.current.providerUpdate?.initialisedAt === providerUpdate.initialisedAt && Date.now() - providerUpdate.availableAt >= 10 * 60_000) return saved;

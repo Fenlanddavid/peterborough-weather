@@ -119,6 +119,16 @@ jobs:
         run: npm run build -- --base "/${GITHUB_REPOSITORY#*/}/"
       - name: Restore complete data snapshot into the build
         run: bash scripts/data-branch.sh dist/data
+      - name: Exclude collector-only archives from GitHub Pages artifact
+        run: |
+          rm -rf dist/data/forecast/inputs \
+                 dist/data/forecast/archive \
+                 dist/data/forecast/collector-cache.json \
+                 dist/data/forecast/observations.json \
+                 dist/data/forecast/learning-state.json \
+                 dist/data/forecast/openmeteo-budget.json \
+                 dist/data/forecast/metoffice-budget.json \
+                 dist/data/forecast/metoffice-discovery.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

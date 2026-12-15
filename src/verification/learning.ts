@@ -1,5 +1,5 @@
 import { finite, HOUR, localDate } from '../data/contracts.ts';
-import { blendValue, leadBand, MODEL_VERSION, DEFAULT_VERSION, validatePolicy } from '../forecast/policy.ts';
+import { blendValue, familyMean, leadBand, MODEL_VERSION, DEFAULT_VERSION, validatePolicy } from '../forecast/policy.ts';
 import type { BlendPolicy, PolicyRule, PolicyVariable, WeightedSource } from '../forecast/policy.ts';
 
 export const LEARNING_GATES = { trainCases: 200, trainDates: 20, testDates: 7, testCases: 70, coverage: 0.8, events: 50, nonEvents: 50, improvement: 0.05, deterioration: 0.05, temperatureAbsolute: 0.1, gustAbsolute: 0.2, amountAbsolute: 0.05, brierAbsolute: 0.005, eventDeterioration: 0.05 };
@@ -133,6 +133,21 @@ export function fitRule(rows: PairedCase[], band: number): PolicyRule | null {
   const losses = models.map(id => ({ id, loss: mean(complete.map(r => { const error = r.sources.find(s => s.modelId === id)!.value - r.observed; return probability(first.variable) ? error ** 2 : Math.abs(error); })) }));
   const average = mean(losses.map(s => s.loss));
   for (const item of losses) rule.modelFactors[item.id] = Math.max(0.5, Math.min(1.5, 1 + 0.25 * (average / Math.max(0.05, item.loss) - 1)));
+  // Fit bounded cross-family factors on the same paired cohort; modelFactors alone
+  // renormalise inside each family and cannot rebalance ECMWF/NOAA/UKMO allocation.
+  const families = [...new Set(complete.flatMap(r => r.sources.filter(s => s.modelId !== 'metoffice_blended').map(s => s.family)))];
+  if (families.length >= 2) {
+    const familyLosses = families.map(family => ({
+      family,
+      loss: mean(complete.map(r => {
+        const value = familyMean(r.sources.filter(s => s.family === family && s.modelId !== 'metoffice_blended'))!;
+        const error = value - r.observed;
+        return probability(first.variable) ? error ** 2 : Math.abs(error);
+      })),
+    }));
+    const familyAverage = mean(familyLosses.map(s => s.loss));
+    for (const item of familyLosses) rule.familyFactors[item.family] = Math.max(0.75, Math.min(1.25, 1 + 0.75 * (familyAverage / Math.max(0.05, item.loss) - 1)));
+  }
   if (band === 0 || band === 1) {
     const ukv = losses.find(s => s.id === 'ukmo_uk_deterministic_2km');
     if (ukv && ukv.loss < average) rule.modelFactors[ukv.id] = Math.min(1.5, Math.max(rule.modelFactors[ukv.id], 1.25));

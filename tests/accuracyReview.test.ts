@@ -50,6 +50,8 @@ test('a short-horizon model cannot make a supported rain cohort impossible or ca
   assert.ok(fitted); assert.equal(fitted.temperatureCorrection, 0);
   assert.deepEqual(fitted.sourceModels, ['ecmwf_ifs025', 'gfs_global']);
   assert.ok(fitted.modelFactors.ecmwf_ifs025 > fitted.modelFactors.gfs_global);
+  assert.ok(fitted.familyFactors.ECMWF! > fitted.familyFactors.NOAA!);
+  assert.ok(fitted.familyFactors.ECMWF! <= 1.25 && fitted.familyFactors.NOAA! >= 0.75);
   const different = rows[0];
   assert.equal(predictCase(different, fitted), blendValue(different.sources, undefined, different.leadHours));
 });

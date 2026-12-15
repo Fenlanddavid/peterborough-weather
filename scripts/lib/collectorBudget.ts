@@ -12,6 +12,8 @@ export function budgetedCollectorJson(store: CollectorStore, request: typeof fet
       try {
         budget = await store.read<CollectorBudget>('forecast/openmeteo-budget.json', { date: '', http: 0, weighted: 0, blockedUntil: 0 });
         if (!budget || ![budget.http, budget.weighted, budget.blockedUntil].every(Number.isFinite) || budget.http < 0 || budget.weighted < 0) throw new RangeError('Invalid budget');
+        // Auto-heal any legacy day-long shared-IP 429 lockouts when our own daily budget is still available.
+        if (budget.weighted < 1500 && budget.blockedUntil - now > 45 * 60_000) budget.blockedUntil = 0;
       } catch {
         // Usage cannot be reconstructed safely for this UTC date. Reserve the
         // remainder and recover automatically tomorrow, rather than resetting to zero.
@@ -28,7 +30,11 @@ export function budgetedCollectorJson(store: CollectorStore, request: typeof fet
     if (!response.ok) {
       if (budget && response.status === 429) {
         const retry = response.headers.get('retry-after');
-        budget.blockedUntil = now + Math.max(15 * 60_000, retry && /^\d+$/.test(retry) ? Number(retry) * 1000 : 0);
+        const requested = retry && /^\d+$/.test(retry) ? Number(retry) * 1000 : 0;
+        // Shared GitHub Actions runner IPs can receive day-long Retry-After headers
+        // even when our own daily weighted usage is low. Stop the rest of this run,
+        // but cap persisted backoff to 45 minutes so a fresh runner can recover.
+        budget.blockedUntil = now + Math.min(45 * 60_000, Math.max(15 * 60_000, requested));
         await store.save('forecast/openmeteo-budget.json', budget);
       }
       throw new HttpError(response.status, `HTTP ${response.status} from ${new URL(url).hostname}`);

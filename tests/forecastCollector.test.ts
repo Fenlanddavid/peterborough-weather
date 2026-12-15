@@ -38,6 +38,9 @@ test('scheduled collection publishes reproducible app forecasts, source inputs a
     await collectForecastUpgrade(root, undefined, now);
     const published = validateForecastProduct(await store.read('forecast/latest.json', null));
     assert.ok(published.runs.length > 0); assert.ok(published.operational);
+    const ensembles = await store.read<any>('forecast/ensembles.json', null);
+    assert.equal(ensembles.snapshots.length, 3);
+    assert.ok(ensembles.snapshots.every((s: any) => Number.isFinite(s.providerUpdate?.initialisedAt)), 'collector attaches ensemble providerUpdate metadata');
     const policy = validatePolicyProduct(await store.read('forecast/policy.json', null), now);
     assert.equal(policy.policy, null);
     const files = await readdir(new URL('forecast/archive/', root)); assert.equal(files.length, 1);
@@ -95,5 +98,34 @@ test('cached unknown gauge and provisional readings migrate without extra networ
     const cached = await store.read<any>('obs/rain-readings.json', null);
     assert.equal(cached.readings[0].quality, 'rejected'); assert.equal(cached.readings[1].quality, 'accepted');
     assert.equal((await store.read<any>('obs/rain-gauge.json', null)).gauge.conventionSource, 'assumed');
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('collector 429 backoff stops the current run immediately but caps shared-IP lockouts at 45 minutes', async () => {
+  const { budgetedCollectorJson } = await import('../scripts/lib/collectorBudget.ts');
+  const directory = await mkdtemp(join(tmpdir(), 'pb-budget-429-'));
+  const root = pathToFileURL(directory + '/'); const store = forecastStore(root);
+  const now = Date.parse('2026-12-15T12:00:00Z');
+  let calls = 0;
+  const limitedFetch: typeof fetch = async () => {
+    calls++;
+    return new Response('rate limited', { status: 429, headers: { 'Retry-After': '43200' } });
+  };
+  const okFetch: typeof fetch = async () => { calls++; return Response.json({ ok: true }); };
+  try {
+    const firstRun = budgetedCollectorJson(store, limitedFetch, now);
+    await assert.rejects(firstRun('https://api.open-meteo.com/v1/forecast?hourly=temperature_2m'), /HTTP 429/);
+    await assert.rejects(firstRun('https://api.open-meteo.com/v1/forecast?hourly=precipitation'), /budget\/backoff/);
+    assert.equal(calls, 1, 'subsequent requests in the same run stop before network');
+    const saved = await store.read<any>('forecast/openmeteo-budget.json', null);
+    assert.equal(saved.blockedUntil, now + 45 * 60_000, 'persisted 429 backoff is capped at 45 minutes');
+    const nextRun = budgetedCollectorJson(store, okFetch, now + 46 * 60_000);
+    assert.deepEqual(await nextRun('https://api.open-meteo.com/v1/forecast?hourly=temperature_2m'), { ok: true });
+    assert.equal(calls, 2, 'next scheduled run recovers after 45 minutes');
+    // Legacy day-long lockout with remaining daily quota heals automatically.
+    await store.save('forecast/openmeteo-budget.json', { date: '2026-12-15', http: 100, weighted: 300, blockedUntil: now + 12 * HOUR });
+    const healed = budgetedCollectorJson(store, okFetch, now);
+    assert.deepEqual(await healed('https://api.open-meteo.com/v1/forecast?hourly=temperature_2m'), { ok: true });
+    assert.equal(calls, 3);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
